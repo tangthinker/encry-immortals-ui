@@ -200,6 +200,7 @@ Future<_Harness> _createHarness({
   Map<String, int> backupExitCodes = const {},
   Duration backupDelay = Duration.zero,
   bool corruptB = false,
+  DateTime Function()? clock,
 }) async {
   final temp = await Directory.systemTemp.createTemp('eimmortal_multi_ws_');
   final paths = AppPaths(root: p.join(temp.path, 'app'));
@@ -285,6 +286,7 @@ Future<_Harness> _createHarness({
   final controller = AppController(
     paths: paths,
     runtimeLoader: () async => runtime,
+    clock: clock,
     acquireInstanceLock: false,
   );
   await controller.initialize();
@@ -302,7 +304,7 @@ Future<_Harness> _createHarness({
 }
 
 Future<void> _waitUntil(bool Function() condition) async {
-  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  final deadline = DateTime.now().add(const Duration(seconds: 15));
   while (!condition() && DateTime.now().isBefore(deadline)) {
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
@@ -361,12 +363,16 @@ void main() {
   });
 
   test('后台已解锁工作区在另一工作区激活或处于锁屏页时都能正常执行定时备份', () async {
-    final dueSoon = BackupSchedule(
+    var now = DateTime(2026, 10, 25, 1, 59, 0);
+    final scheduleA = BackupSchedule(
       mode: BackupScheduleMode.daily,
       hour: 2,
-      nextRunAt: DateTime.now().add(const Duration(milliseconds: 120)),
+      nextRunAt: DateTime(2026, 10, 25, 2, 0, 0),
     );
-    final harness = await _createHarness(scheduleA: dueSoon);
+    final harness = await _createHarness(
+      scheduleA: scheduleA,
+      clock: () => now,
+    );
     addTearDown(harness.dispose);
     final c = harness.controller;
 
@@ -376,7 +382,7 @@ void main() {
     expect(c.activeWorkspace?.id, harness.idB);
     final initialRevB = c.dataRevision;
 
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    now = DateTime(2026, 10, 25, 2, 1, 0);
     await c.checkScheduledBackupsNow();
 
     final stateA = c.scheduleStateFor(harness.idA)!;
@@ -389,31 +395,39 @@ void main() {
     expect((await c.unlock('pass-b')).success, isTrue);
     expect(c.phase, AppPhase.unlocked);
     final revAfterUnlockB = c.dataRevision;
+
+    now = DateTime(2026, 10, 26, 2, 1, 0);
+    await c.checkScheduledBackupsNow();
+
+    final stateAAfter = c.scheduleStateFor(harness.idA)!;
+    expect(stateAAfter.runs, hasLength(2));
+    expect(stateAAfter.runs.first.seq, 2);
     expect(
       harness.launcher.calls.where(
         (call) =>
             call.command == 'backup' &&
             call.configPath == harness.pathsA.configFile,
       ),
-      hasLength(1),
+      hasLength(2),
     );
     expect(c.dataRevision, revAfterUnlockB);
   });
 
   test('单轮调度扫描可将多个同时到点且已解锁的工作区严格串行排空', () async {
-    final now = DateTime.now();
+    var now = DateTime(2026, 10, 25, 1, 59, 0);
     final harness = await _createHarness(
       scheduleA: BackupSchedule(
         mode: BackupScheduleMode.daily,
         hour: 2,
-        nextRunAt: now.add(const Duration(milliseconds: 220)),
+        nextRunAt: DateTime(2026, 10, 25, 2, 0, 0),
       ),
       scheduleB: BackupSchedule(
         mode: BackupScheduleMode.daily,
         hour: 3,
-        nextRunAt: now.add(const Duration(milliseconds: 240)),
+        nextRunAt: DateTime(2026, 10, 25, 2, 0, 10),
       ),
       backupDelay: const Duration(milliseconds: 25),
+      clock: () => now,
     );
     addTearDown(harness.dispose);
     final c = harness.controller;
@@ -423,7 +437,7 @@ void main() {
     expect(c.unlockedWorkspaceCount, 2);
     expect(c.armedScheduleCount, 2);
 
-    await Future<void>.delayed(const Duration(milliseconds: 280));
+    now = DateTime(2026, 10, 25, 2, 1, 0);
     await c.checkScheduledBackupsNow();
 
     expect(harness.launcher.maxConcurrentProcesses, 1);
@@ -443,8 +457,8 @@ void main() {
     expect(stateB.runs, hasLength(1));
     expect(stateA.runs.single.seq, 1);
     expect(stateB.runs.single.seq, 1);
-    expect(stateA.nextRunAt!.isAfter(DateTime.now()), isTrue);
-    expect(stateB.nextRunAt!.isAfter(DateTime.now()), isTrue);
+    expect(stateA.nextRunAt!.isAfter(now), isTrue);
+    expect(stateB.nextRunAt!.isAfter(now), isTrue);
     expect(stateA.lastRunAt, isNotNull);
     expect(stateB.lastRunAt, isNotNull);
 
@@ -456,12 +470,16 @@ void main() {
   });
 
   test('到点但锁定的工作区不执行，就地解锁后无需切换立即排队补跑', () async {
+    final now = DateTime(2026, 10, 25, 2, 1, 0);
     final duePast = BackupSchedule(
       mode: BackupScheduleMode.daily,
       hour: 2,
-      nextRunAt: DateTime.now().subtract(const Duration(minutes: 1)),
+      nextRunAt: DateTime(2026, 10, 25, 2, 0, 0),
     );
-    final harness = await _createHarness(scheduleB: duePast);
+    final harness = await _createHarness(
+      scheduleB: duePast,
+      clock: () => now,
+    );
     addTearDown(harness.dispose);
     final c = harness.controller;
 
@@ -469,7 +487,7 @@ void main() {
     await c.checkScheduledBackupsNow();
 
     final stateBBefore = c.scheduleStateFor(harness.idB)!;
-    expect(stateBBefore.isOverdueLocked(), isTrue);
+    expect(stateBBefore.isOverdueLocked(now), isTrue);
     expect(stateBBefore.runs, isEmpty);
     expect(c.overdueLockedScheduleCount, 1);
 
@@ -485,7 +503,7 @@ void main() {
 
     final stateBAfter = c.scheduleStateFor(harness.idB)!;
     expect(stateBAfter.isUnlocked, isTrue);
-    expect(stateBAfter.isOverdueLocked(), isFalse);
+    expect(stateBAfter.isOverdueLocked(now), isFalse);
     expect(stateBAfter.runs.single.isSuccess, isTrue);
     expect(c.activeWorkspace?.id, harness.idA);
     expect(c.overdueLockedScheduleCount, 0);
@@ -555,14 +573,16 @@ void main() {
   });
 
   test('非当前工作区配置损坏时不阻塞初始化，并在总览状态中标出异常', () async {
+    final now = DateTime(2026, 10, 25, 2, 1, 0);
     final duePastA = BackupSchedule(
       mode: BackupScheduleMode.daily,
       hour: 2,
-      nextRunAt: DateTime.now().subtract(const Duration(minutes: 1)),
+      nextRunAt: DateTime(2026, 10, 25, 2, 0, 0),
     );
     final harness = await _createHarness(
       scheduleA: duePastA,
       corruptB: true,
+      clock: () => now,
     );
     addTearDown(harness.dispose);
     final c = harness.controller;

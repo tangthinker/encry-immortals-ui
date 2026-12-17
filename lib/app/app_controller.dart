@@ -85,6 +85,7 @@ class AppController extends ChangeNotifier {
     AppPreferencesStore? preferencesStore,
     CommandQueue? queue,
     CoreRuntimeLoader? runtimeLoader,
+    DateTime Function()? clock,
     this.platform = const PlatformService(),
     bool acquireInstanceLock = true,
     bool allowEnvironmentOverride = kDebugMode,
@@ -93,6 +94,7 @@ class AppController extends ChangeNotifier {
        queue = queue ?? CommandQueue(),
        // ignore: prefer_initializing_formals
        _runtimeLoader = runtimeLoader,
+       _clock = clock ?? DateTime.now,
        // ignore: prefer_initializing_formals
        _acquireInstanceLock = acquireInstanceLock,
        // ignore: prefer_initializing_formals
@@ -105,8 +107,11 @@ class AppController extends ChangeNotifier {
   final PlatformService platform;
 
   final CoreRuntimeLoader? _runtimeLoader;
+  final DateTime Function() _clock;
   final bool _acquireInstanceLock;
   final bool _allowEnvironmentOverride;
+
+  DateTime _now() => _clock();
 
   AppPhase _phase = AppPhase.starting;
   CoreRuntime? _runtime;
@@ -242,7 +247,7 @@ class AppController extends ChangeNotifier {
   }
 
   int get overdueLockedScheduleCount {
-    final now = DateTime.now();
+    final now = _now();
     var count = 0;
     for (final state in workspaceSchedules) {
       if (state.isOverdueLocked(now)) count++;
@@ -330,7 +335,7 @@ class AppController extends ChangeNotifier {
         return;
       }
       if (loaded.schedule.isEnabled && loaded.schedule.nextRunAt == null) {
-        final next = loaded.schedule.nextAfter(DateTime.now());
+        final next = loaded.schedule.nextAfter(_now());
         if (next != null) {
           loaded = loaded.copyWith(
             schedule: loaded.schedule.copyWith(
@@ -878,7 +883,7 @@ class AppController extends ChangeNotifier {
     }
     final error = schedule.validate();
     if (error != null) throw ArgumentError(error);
-    final next = schedule.isEnabled ? schedule.nextAfter(DateTime.now()) : null;
+    final next = schedule.isEnabled ? schedule.nextAfter(_now()) : null;
     final normalized = schedule.copyWith(
       nextRunAt: next,
       clearNextRunAt: next == null,
@@ -931,7 +936,7 @@ class AppController extends ChangeNotifier {
             queue.isBusy) {
           break;
         }
-        final nextId = _pickNextDueWorkspace(DateTime.now(), attempted);
+        final nextId = _pickNextDueWorkspace(_now(), attempted);
         if (nextId == null) break;
         attempted.add(nextId);
         await _runScheduledBackupFor(nextId);
@@ -993,7 +998,7 @@ class AppController extends ChangeNotifier {
     _scheduleStorageErrors.remove(workspaceId);
     _notify();
 
-    final startedAt = DateTime.now();
+    final startedAt = _now();
     final logLines = <String>['▶ 定时备份开始'];
     var message = '';
     try {
@@ -1014,7 +1019,7 @@ class AppController extends ChangeNotifier {
         );
       } catch (error) {
         if (_disposed) return;
-        final completed = DateTime.now();
+        final completed = _now();
         message = '定时备份失败 · $error';
         await _recordScheduledRunFor(
           workspace,
@@ -1037,7 +1042,7 @@ class AppController extends ChangeNotifier {
       }
       if (_disposed) return;
 
-      final completed = DateTime.now();
+      final completed = _now();
       if (result.isSuccess) {
         if (workspaceId == _activeWorkspaceId) {
           await _loadPreviewStatus();

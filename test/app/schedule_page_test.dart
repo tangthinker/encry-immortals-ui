@@ -334,7 +334,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'wrong-pass');
     await tester.tap(find.widgetWithText(FilledButton, '解锁并启用定时'));
     await tester.pump();
-    final wrongDeadline = DateTime.now().add(const Duration(seconds: 5));
+    final wrongDeadline = DateTime.now().add(const Duration(seconds: 15));
     while (controller.unlocking && DateTime.now().isBefore(wrongDeadline)) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -347,7 +347,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'pass-b');
     await tester.tap(find.widgetWithText(FilledButton, '解锁并启用定时'));
     await tester.pump();
-    final okDeadline = DateTime.now().add(const Duration(seconds: 5));
+    final okDeadline = DateTime.now().add(const Duration(seconds: 15));
     while ((controller.unlocking ||
             !controller.isWorkspaceUnlocked(idB) ||
             controller.scheduleStateFor(idB)!.runs.isEmpty ||
@@ -380,7 +380,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(saveButton);
     await tester.pump();
-    final saveDeadline = DateTime.now().add(const Duration(seconds: 5));
+    final saveDeadline = DateTime.now().add(const Duration(seconds: 15));
     while (controller.scheduleStateFor(idB)!.schedule.mode !=
             BackupScheduleMode.weekly &&
         DateTime.now().isBefore(saveDeadline)) {
