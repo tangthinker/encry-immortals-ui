@@ -18,7 +18,7 @@
   <a href="https://github.com/tangthinker/encry-immortals-ui/actions/workflows/release.yml"><img alt="Release workflow" src="https://github.com/tangthinker/encry-immortals-ui/actions/workflows/release.yml/badge.svg"></a>
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47.5-02569B?logo=flutter&logoColor=white">
   <img alt="Go" src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-102-2F7D63">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-116-2F7D63">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-10161A">
 </p>
 
@@ -91,8 +91,8 @@ More screens: **[unlock](docs/assets/m1-unlock.jpg)** · **[history](docs/assets
 | **History & restore** | Commit log, change detail, file tree at a chosen `seq`; restore with a hard `doctor --chain` preflight, missing-pack detection and overwrite policy. |
 | **Integrity** | `verify --sample N` / `--deep`, chain doctor, PASS/WARN/FAIL states, missing/corrupt/sample-failure reporting. |
 | **Parameter studio** | The implemented sidecar parameters in one place: pack/slice/small-file sizes, zstd level, excludes, staging directory, xattr policy, hardlinks and on-change strategy. New workspaces default to a **50 GB** per-session limit; existing workspaces keep their explicit value. |
-| **Scheduled backups** | Daily, weekly or monthly at a local time, or every N minutes/hours/days. Plans persist; due runs execute while the app is open and unlocked. |
-| **Native desktop UX** | Native menu bar, `⌘1–5` / `⌘⇧B` / `⌘⇧R` / `⌘,` shortcuts, content-based window titles, sidebar lock, settings tab and a persisted light/system/dark theme. |
+| **Scheduled backups** | A dedicated sidebar page: daily, weekly or monthly at a local time, or every N minutes/hours/days. Plans persist; due runs execute while the app is open and unlocked, and the last **10 runs** keep their stderr logs for diagnosis. |
+| **Native desktop UX** | Native menu bar, `⌘1–6` / `⌘⇧B` / `⌘⇧R` / `⌘,` shortcuts, content-based window titles, sidebar lock, scheduled-backup and settings tabs, and a persisted light/system/dark theme. |
 | **App protection** | Single-instance file lock, serial command queue, close guards during a running command, and sidecar SHA-256 verification in release builds. |
 
 ## Architecture
@@ -140,7 +140,7 @@ Encry Immortals runs an **in-app scheduler**:
 - Monthly on a chosen day (short months use their last day) and time
 - Every N minutes / hours / days (5 minutes to 30 days)
 
-Plans and their `nextRunAt` / `lastRunAt` / `lastError` are stored in the vault profile.
+Plans and their `nextRunAt` / `lastRunAt` / `lastError` are stored in the vault profile. Every automatic run writes its result, exit code, `seq` and the tail of the sidecar's stderr to `schedule_runs.json` (`0600`) in the active workspace; the **Scheduled backups** sidebar page keeps the last 10 runs and lets you inspect each log.
 
 The app **must be running and unlocked** for a scheduled backup to execute. The master password is never persisted, so the scheduler cannot unlock a vault by itself. If the app is locked at the due time, it catches up once after unlock; if the app is fully quit, it runs on the next launch after unlock if the plan is overdue. This is intentionally an in-app scheduler, not launchd/Task Scheduler.
 
@@ -201,7 +201,7 @@ The release script signs the sidecar before hashing, copies it into `Contents/Re
 
 ```bash
 flutter --no-version-check analyze
-flutter --no-version-check test                     # 102 unit/widget tests, 5 integration skipped
+flutter --no-version-check test                     # 116 unit/widget tests, 5 integration skipped
 RUN_CORE_INTEGRATION=1 \
 EIMMORTAL_CORE_PATH=/path/to/eimmortal \
   flutter --no-version-check test test/integration

@@ -13,7 +13,6 @@ import '../../core/lock_inspector.dart';
 import '../../core/vault_session.dart';
 import '../../core/vault_settings.dart';
 import '../theme.dart';
-import '../widgets/backup_schedule_card.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
 import '../widgets/workspace_switcher.dart';
@@ -204,6 +203,14 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> _lockAll() async {
+    if (!widget.controller.lockAll()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('命令运行中，结束后才能锁定。')));
+    }
+  }
+
   Future<void> _forgetProfile() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -223,6 +230,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _quit() async {
     final busy = widget.controller.queue.isBusy;
+    final unlockedCount = widget.controller.unlockedWorkspaceCount;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -231,6 +239,8 @@ class _SettingsPageState extends State<SettingsPage> {
         content: Text(
           busy
               ? '退出会取消当前命令。写入被中断时可能留下 TargetDir 写锁。'
+              : unlockedCount > 1
+              ? '退出后全部 $unlockedCount 个已解锁工作区的主密码会从内存清除，后台定时备份也将停止，下次需要重新解锁。'
               : '退出后主密码会从内存清除，下次需要重新输入。',
         ),
         actions: [
@@ -422,8 +432,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
               const SizedBox(height: 18),
-              BackupScheduleCard(controller: widget.controller, enabled: !busy),
-              const SizedBox(height: 18),
               SectionCard(
                 title: '备份参数',
                 subtitle: '普通参数与高级参数；保存后写入 config.toml（0600）',
@@ -556,12 +564,27 @@ class _SettingsPageState extends State<SettingsPage> {
                     _ActionRow(
                       icon: Icons.lock_outline_rounded,
                       title: '立即锁定',
-                      description: '清除内存中的主密码并返回解锁页。',
+                      description: controller.unlockedWorkspaceCount > 1
+                          ? '仅锁定当前工作区并返回解锁页；其余已解锁工作区仍可继续执行后台定时备份。'
+                          : '清除内存中的主密码并返回解锁页。',
                       button: OutlinedButton(
                         onPressed: busy ? null : _lock,
                         child: const Text('锁定'),
                       ),
                     ),
+                    if (controller.unlockedWorkspaceCount > 1) ...[
+                      const Divider(),
+                      _ActionRow(
+                        icon: Icons.lock_reset_rounded,
+                        title: '锁定全部工作区',
+                        description:
+                            '清除内存中全部 ${controller.unlockedWorkspaceCount} 个已解锁工作区的主密码，所有后台定时备份将暂停。',
+                        button: OutlinedButton(
+                          onPressed: busy ? null : _lockAll,
+                          child: const Text('全部锁定'),
+                        ),
+                      ),
+                    ],
                     const Divider(),
                     _ActionRow(
                       icon: Icons.delete_outline_rounded,

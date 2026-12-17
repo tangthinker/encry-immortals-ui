@@ -14,6 +14,7 @@ import 'backup_page.dart';
 import 'dashboard_page.dart';
 import 'history_page.dart';
 import 'restore_page.dart';
+import 'schedule_page.dart';
 import 'settings_page.dart';
 import 'verify_page.dart';
 
@@ -30,7 +31,8 @@ class _MainShellState extends State<MainShell> {
   int _index = 0;
   final Set<int> _visited = {0};
   late int _seenScheduledRevision;
-  static const _sectionTitles = ['概览', '备份', '历史', '恢复', '校验', '设置'];
+  static const int _settingsIndex = 6;
+  static const _sectionTitles = ['概览', '备份', '历史', '恢复', '校验', '定时备份', '设置'];
 
   @override
   void initState() {
@@ -75,6 +77,7 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _quitApp() async {
     final busy = widget.controller.queue.isBusy;
+    final unlockedCount = widget.controller.unlockedWorkspaceCount;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -82,6 +85,8 @@ class _MainShellState extends State<MainShell> {
         content: Text(
           busy
               ? '退出会取消当前命令。写入被中断时可能留下 TargetDir 写锁。'
+              : unlockedCount > 1
+              ? '退出后全部 $unlockedCount 个已解锁工作区的主密码会从内存清除，后台定时备份也将停止，下次需要重新解锁。'
               : '退出后主密码会从内存清除，下次需要重新输入。',
         ),
         actions: [
@@ -110,7 +115,7 @@ class _MainShellState extends State<MainShell> {
   List<PlatformMenuItem> _buildMenus(bool busy) {
     final controller = widget.controller;
     final nav = <PlatformMenuItem>[
-      for (var index = 0; index < 5; index++)
+      for (var index = 0; index < _sectionTitles.length - 1; index++)
         PlatformMenuItem(
           label: _sectionTitles[index],
           shortcut: SingleActivator(
@@ -133,7 +138,7 @@ class _MainShellState extends State<MainShell> {
               LogicalKeyboardKey.comma,
               meta: true,
             ),
-            onSelected: () => _navigate(5),
+            onSelected: () => _navigate(_settingsIndex),
           ),
           const PlatformProvidedMenuItem(
             type: PlatformProvidedMenuItemType.servicesSubmenu,
@@ -281,13 +286,23 @@ class _MainShellState extends State<MainShell> {
         label: '操作',
         menus: <PlatformMenuItem>[
           PlatformMenuItem(
-            label: '锁定',
+            label: '锁定当前工作区',
             shortcut: const SingleActivator(
               LogicalKeyboardKey.keyL,
               meta: true,
             ),
             onSelected: busy ? null : () => _lock(),
           ),
+          if (controller.unlockedWorkspaceCount > 1)
+            PlatformMenuItem(
+              label: '锁定全部工作区',
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.keyL,
+                meta: true,
+                shift: true,
+              ),
+              onSelected: busy ? null : () => _lockAll(),
+            ),
         ],
       ),
       PlatformMenu(
@@ -332,6 +347,7 @@ class _MainShellState extends State<MainShell> {
       2 => HistoryPage(controller: widget.controller),
       3 => RestorePage(controller: widget.controller),
       4 => VerifyPage(controller: widget.controller),
+      5 => SchedulePage(controller: widget.controller),
       _ => SettingsPage(
         controller: widget.controller,
         onDone: () => _navigate(0),
@@ -373,11 +389,18 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  void _lockAll() {
+    if (!widget.controller.lockAll()) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('命令运行中，结束后才能锁定。')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
     return ListenableBuilder(
-      listenable: controller.queue,
+      listenable: Listenable.merge([controller, controller.queue]),
       builder: (context, _) {
         final busy = controller.queue.isBusy;
         final scaffold = Scaffold(
@@ -391,6 +414,7 @@ class _MainShellState extends State<MainShell> {
                   busy: busy,
                   onSelect: _navigate,
                   onLock: _lock,
+                  onLockAll: _lockAll,
                   onWorkspace: _openWorkspaceSwitcher,
                 ),
                 Expanded(
@@ -402,12 +426,14 @@ class _MainShellState extends State<MainShell> {
                           onCancel: _confirmCancel,
                         ),
                       if (controller.targetLock?.locked == true && !busy)
-                        _TargetLockBanner(onDiagnose: () => _navigate(5)),
+                        _TargetLockBanner(
+                          onDiagnose: () => _navigate(_settingsIndex),
+                        ),
                       Expanded(
                         child: IndexedStack(
                           index: _index,
                           children: [
-                            for (var page = 0; page < 6; page++) _pageAt(page),
+                            for (var page = 0; page < 7; page++) _pageAt(page),
                           ],
                         ),
                       ),
@@ -424,7 +450,7 @@ class _MainShellState extends State<MainShell> {
         } else {
           content = CallbackShortcuts(
             bindings: {
-              for (var index = 0; index < 5; index++)
+              for (var index = 0; index < _sectionTitles.length - 1; index++)
                 SingleActivator(
                   LogicalKeyboardKey(0x00000000030 + index + 1),
                   control: true,
@@ -456,10 +482,17 @@ class _MainShellState extends State<MainShell> {
                 if (!busy) _lock();
               },
               const SingleActivator(
+                LogicalKeyboardKey.keyL,
+                control: true,
+                shift: true,
+              ): () {
+                if (!busy) _lockAll();
+              },
+              const SingleActivator(
                 LogicalKeyboardKey.comma,
                 control: true,
               ): () =>
-                  _navigate(5),
+                  _navigate(_settingsIndex),
             },
             child: content,
           );
@@ -477,6 +510,7 @@ class _Sidebar extends StatelessWidget {
     required this.busy,
     required this.onSelect,
     required this.onLock,
+    required this.onLockAll,
     required this.onWorkspace,
   });
 
@@ -485,6 +519,7 @@ class _Sidebar extends StatelessWidget {
   final bool busy;
   final ValueChanged<int> onSelect;
   final VoidCallback onLock;
+  final VoidCallback onLockAll;
   final VoidCallback onWorkspace;
 
   @override
@@ -558,17 +593,50 @@ class _Sidebar extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: busy ? '命令运行中，暂不能锁定' : '锁定',
-                  onPressed: busy ? null : onLock,
-                  padding: EdgeInsets.zero,
-                  iconSize: 18,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.lock_outline_rounded,
-                    color: AppColors.muted,
+                if (controller.unlockedWorkspaceCount > 1)
+                  PopupMenuButton<String>(
+                    tooltip: busy
+                        ? '命令运行中，暂不能锁定'
+                        : '锁定（已有 ${controller.unlockedWorkspaceCount} 个工作区解锁）',
+                    enabled: !busy,
+                    padding: EdgeInsets.zero,
+                    iconSize: 18,
+                    icon: Icon(
+                      Icons.lock_outline_rounded,
+                      color: AppColors.muted,
+                    ),
+                    onSelected: (value) {
+                      if (value == 'current') {
+                        onLock();
+                      } else if (value == 'all') {
+                        onLockAll();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'current',
+                        child: Text('锁定当前工作区'),
+                      ),
+                      PopupMenuItem(
+                        value: 'all',
+                        child: Text(
+                          '锁定全部工作区（${controller.unlockedWorkspaceCount}）',
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  IconButton(
+                    tooltip: busy ? '命令运行中，暂不能锁定' : '锁定',
+                    onPressed: busy ? null : onLock,
+                    padding: EdgeInsets.zero,
+                    iconSize: 18,
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.lock_outline_rounded,
+                      color: AppColors.muted,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -611,10 +679,18 @@ class _Sidebar extends StatelessWidget {
           ),
           _NavItem(
             selected: index == 5,
+            icon: Icons.schedule_outlined,
+            selectedIcon: Icons.schedule_rounded,
+            label: '定时备份',
+            badge: _ScheduleNavBadge(controller: controller),
+            onTap: () => onSelect(5),
+          ),
+          _NavItem(
+            selected: index == 6,
             icon: Icons.settings_outlined,
             selectedIcon: Icons.settings_rounded,
             label: '设置',
-            onTap: () => onSelect(5),
+            onTap: () => onSelect(6),
           ),
           const Spacer(),
           Padding(
@@ -671,6 +747,61 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
+class _ScheduleNavBadge extends StatelessWidget {
+  const _ScheduleNavBadge({required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    if (controller.scheduledBackupRunning) {
+      return Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(
+          color: AppColors.blue,
+          shape: BoxShape.circle,
+        ),
+      );
+    }
+    final enabledCount = controller.enabledScheduleCount;
+    if (enabledCount == 0) return const SizedBox.shrink();
+    final armedCount = controller.armedScheduleCount;
+    if (enabledCount > armedCount) {
+      return _countBadge('$armedCount/$enabledCount', AppColors.amber);
+    }
+    if (controller.workspaces.length > 1) {
+      return _countBadge('$armedCount/$enabledCount', AppColors.success);
+    }
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(
+        color: AppColors.success,
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
+  Widget _countBadge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.selected,
@@ -678,6 +809,7 @@ class _NavItem extends StatelessWidget {
     required this.selectedIcon,
     required this.label,
     required this.onTap,
+    this.badge,
   });
 
   final bool selected;
@@ -685,6 +817,7 @@ class _NavItem extends StatelessWidget {
   final IconData selectedIcon;
   final String label;
   final VoidCallback onTap;
+  final Widget? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -714,14 +847,19 @@ class _NavItem extends StatelessWidget {
                 color: selected ? AppColors.accent : AppColors.muted,
               ),
               const SizedBox(width: 11),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? AppColors.text : AppColors.muted,
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected ? AppColors.text : AppColors.muted,
+                  ),
                 ),
               ),
+              ?badge,
             ],
           ),
         ),

@@ -79,11 +79,11 @@ class VaultSession {
   }
 
   /// 用 `log` 作为解锁探针；成功才把密码留在内存。
-  Future<CoreResult> unlock(String password) async {
+  Future<CoreResult> unlock(String password, {String? queueLabel}) async {
     final result = await _run(
       command: CoreCommand.log,
       password: password,
-      label: '解锁',
+      label: queueLabel ?? '解锁',
     );
     final ok = result.isSuccess && !result.protocolError && result.jsonList != null;
     if (ok) {
@@ -139,6 +139,7 @@ class VaultSession {
     bool dryRun = false,
     bool breakLock = false,
     String? message,
+    String? queueLabel,
     void Function(String line)? onStderr,
   }) {
     final trimmed = message?.trim();
@@ -151,6 +152,7 @@ class VaultSession {
         if (breakLock) '--break-lock',
         if (trimmed != null && trimmed.isNotEmpty) ...['-m', trimmed],
       ],
+      label: queueLabel,
       onStderr: onStderr,
     );
   }

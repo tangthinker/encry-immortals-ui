@@ -5,6 +5,57 @@
 
 ---
 
+## 2026-10-24 13:15 · 定时备份独立页 + 最近 10 次执行日志
+
+### 目标
+
+- 把定时备份从设置页移到侧边栏，位置在「校验」和「设置」之间。
+- 能查看最近 10 次定时备份的执行结果与日志。
+
+### 数据模型
+
+- 新增 `lib/core/schedule_run_log.dart`：
+  - `ScheduledBackupRun`：开始/结束时间、结果、消息、退出码、`seq`、失败诊断、stderr 尾部日志。
+  - `ScheduleRunLog`：新的在前，最多 `maxRuns = 10` 条。
+  - `ScheduleRunLogStore`：当前工作区 `schedule_runs.json`，沿用 profile 的原子写入与 0600 权限。
+- 日志按尾部截断：每条记录最多 240 行、32000 字符，单行最多 2000 字符，避免长备份把文件撑大。
+- `ProfileStore.forget()` 同步删除执行记录；移除工作区时不会留下日志。
+
+### 控制器
+
+- `_checkScheduledBackup()` 通过 `onStderr` 捕获 sidecar 日志，成功、失败、命令异常都会写一条记录；
+  计划状态（`lastRunAt` / `nextRunAt` / `lastError`）仍写入 profile。
+- 打开工作区时读取记录；onboarding 成功后的 `activateProfile()` 也会初始化记录存储。
+- 记录读写失败不会改变备份结果，只在页面顶部显示「执行记录异常」。
+
+### UI
+
+- 侧边栏从 6 项变为 7 项：概览 / 备份 / 历史 / 恢复 / 校验 / **定时备份** / 设置。
+- 新页面 `schedule_page.dart`：
+  - 顶部状态（运行中 / 已启用 / 未启用）、原「执行计划」卡片；
+  - 「最近 10 次执行」列表与「执行日志」并排（窄窗口上下排列），默认选中最新一次，点击切换；
+  - 运行中显示进度提示，失败记录展示退出码与失败原因。
+- 设置页移除定时备份卡片；菜单「显示」增加定时备份，快捷键 `⌘1–6`（设置仍为 `⌘,`）。
+
+### 验证
+
+```text
+flutter analyze    No issues found
+flutter test       116 passed, 5 integration skipped
+```
+
+新增测试：`schedule_run_log_test`（排序/上限/JSON/日志截断/损坏容错/0600）、
+`schedule_page_test`（列表、空状态、运行中、日志详情）、
+`scheduled_backup_record_test`（真实执行一次成功/失败备份并校验记录落盘）；
+`profile_store_test` 增加执行记录删除断言。
+
+### 风险 / 下一步
+
+- README 中的定时备份截图仍是旧设置页，发布前需要补一张新页面截图。
+- 记录只覆盖应用内调度器触发的执行；手动备份仍只在备份页的会话日志中可见。
+
+---
+
 ## 2026-10-24 13:05 · macOS 签名 + 公证接入 CI，发布 v0.4.2
 
 - 证书：`Developer ID Application: Yubin Tang (5HTPR5F26Y)`，G2 Sub-CA；用 `security export -t identities`

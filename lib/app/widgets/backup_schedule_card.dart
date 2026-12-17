@@ -8,12 +8,18 @@ import 'section_card.dart';
 class BackupScheduleCard extends StatefulWidget {
   const BackupScheduleCard({
     required this.controller,
+    this.workspaceId,
     this.enabled = true,
+    this.title = '定时备份',
+    this.subtitle = '每天 / 每周 / 每月或固定间隔；仅在应用运行且工作区已解锁时执行',
     super.key,
   });
 
   final AppController controller;
+  final String? workspaceId;
   final bool enabled;
+  final String title;
+  final String subtitle;
 
   @override
   State<BackupScheduleCard> createState() => _BackupScheduleCardState();
@@ -30,12 +36,29 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
   bool _saving = false;
   String? _error;
 
+  String? get _workspaceId =>
+      widget.workspaceId ?? widget.controller.activeWorkspace?.id;
+
+  WorkspaceScheduleState? get _state {
+    final id = _workspaceId;
+    return id == null ? null : widget.controller.scheduleStateFor(id);
+  }
+
   @override
   void initState() {
     super.initState();
     _interval = TextEditingController();
     _interval.addListener(_clearErrorOnEdit);
-    _apply(widget.controller.backupSchedule);
+    _apply(_state?.schedule ?? const BackupSchedule());
+  }
+
+  @override
+  void didUpdateWidget(covariant BackupScheduleCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.workspaceId != widget.workspaceId) {
+      _apply(_state?.schedule ?? const BackupSchedule());
+      _error = null;
+    }
   }
 
   void _apply(BackupSchedule schedule) {
@@ -81,7 +104,7 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
   }
 
   BackupSchedule _read() {
-    final current = widget.controller.backupSchedule;
+    final current = _state?.schedule ?? const BackupSchedule();
     return BackupSchedule(
       mode: _mode,
       hour: _hour,
@@ -114,6 +137,11 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
   }
 
   Future<void> _save() async {
+    final id = _workspaceId;
+    if (id == null) {
+      setState(() => _error = '没有可配置的工作区。');
+      return;
+    }
     final schedule = _read();
     final error = schedule.validate();
     if (error != null) {
@@ -125,14 +153,15 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
       _error = null;
     });
     try {
-      await widget.controller.updateBackupSchedule(schedule);
+      await widget.controller.updateBackupScheduleFor(id, schedule);
       if (!mounted) return;
-      setState(() => _apply(widget.controller.backupSchedule));
+      final saved = _state?.schedule ?? schedule;
+      setState(() => _apply(saved));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            schedule.isEnabled
-                ? '定时备份已保存：${widget.controller.backupSchedule.description}'
+            saved.isEnabled
+                ? '定时备份已保存：${saved.description}'
                 : '定时备份已关闭。',
           ),
         ),
@@ -146,16 +175,24 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
 
   @override
   Widget build(BuildContext context) {
-    final current = widget.controller.backupSchedule;
+    final id = _workspaceId;
+    final state = _state;
+    final current = state?.schedule ?? const BackupSchedule();
+    final thisRunning =
+        id != null && widget.controller.isWorkspaceScheduleRunning(id);
+    final isUnlocked = id != null && widget.controller.isWorkspaceUnlocked(id);
     final canEdit =
-        widget.enabled && !_saving && !widget.controller.scheduledBackupRunning;
-    final busy = widget.controller.scheduledBackupRunning;
+        widget.enabled &&
+        id != null &&
+        !_saving &&
+        !thisRunning &&
+        state?.isCorrupt != true;
     final next = current.nextRunAt;
     final overdue = next != null && !next.isAfter(DateTime.now());
 
     return SectionCard(
-      title: '定时备份',
-      subtitle: '每天 / 每周 / 每月或固定间隔；仅在应用运行且已解锁时执行',
+      title: widget.title,
+      subtitle: widget.subtitle,
       trailing: FilledButton(
         onPressed: canEdit ? _save : null,
         child: Text(_saving ? '保存中…' : '保存计划'),
@@ -316,17 +353,19 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
           const Divider(),
           InfoRow(
             label: '下次执行',
-            value: widget.controller.scheduledBackupRunning
+            value: thisRunning
                 ? '正在运行…'
-                : busy
-                ? '等待当前命令结束'
                 : next == null
                 ? '—'
-                : overdue
+                : overdue && !isUnlocked
                 ? '${formatScheduleDateTime(next)}（已到点，等待解锁）'
+                : overdue && isUnlocked
+                ? '${formatScheduleDateTime(next)}（已到点，排队等待执行）'
                 : formatScheduleDateTime(next),
-            valueColor: overdue && current.isEnabled
-                ? AppColors.amber
+            valueColor: thisRunning
+                ? AppColors.blue
+                : overdue && current.isEnabled
+                ? (isUnlocked ? AppColors.blue : AppColors.amber)
                 : AppColors.text,
           ),
           const Divider(),
@@ -345,14 +384,24 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
             ),
           ],
           const SizedBox(height: 12),
-          NoticeBanner(
-            title: '应用必须保持运行并已解锁',
-            message:
-                '主密码不会写入磁盘，因此锁定时无法自动解锁。到点若处于锁定状态，'
-                '会在解锁后补跑一次；应用完全退出时不会执行。',
-            color: AppColors.amber,
-            icon: Icons.warning_amber_rounded,
-          ),
+          if (isUnlocked)
+            NoticeBanner(
+              title: '已解锁 · 后台定时已就绪',
+              message:
+                  '切换工作区后该工作区仍会保持解锁并按计划自动备份。多个工作区同时到点时'
+                  '按全局队列依次串行执行；锁定该工作区或退出应用会立即清除内存中的密码。',
+              color: AppColors.blue,
+              icon: Icons.verified_user_outlined,
+            )
+          else
+            NoticeBanner(
+              title: '该工作区当前处于锁定状态',
+              message:
+                  '主密码不会写入磁盘，锁定时无法自动解锁。请在上方列表中先解锁此工作区'
+                  '（可同时解锁多个工作区）；到点若处于锁定状态，解锁后会补跑一次。',
+              color: AppColors.amber,
+              icon: Icons.warning_amber_rounded,
+            ),
         ],
       ),
     );

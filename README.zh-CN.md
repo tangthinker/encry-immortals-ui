@@ -18,7 +18,7 @@
   <a href="https://github.com/tangthinker/encry-immortals-ui/actions/workflows/release.yml"><img alt="Release workflow" src="https://github.com/tangthinker/encry-immortals-ui/actions/workflows/release.yml/badge.svg"></a>
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47.5-02569B?logo=flutter&logoColor=white">
   <img alt="Go" src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-102-2F7D63">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-116-2F7D63">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-10161A">
 </p>
 
@@ -92,8 +92,8 @@ Encry Immortals 选择另一条路：
 | **历史与恢复** | commit 列表、变更明细、指定 `seq` 的文件树；恢复前强制 `doctor --chain` 预检，检查缺失 pack，支持覆盖策略。 |
 | **完整性** | `verify --sample N` / `--deep` 与 chain doctor；PASS/WARN/FAIL、缺失/损坏/抽样失败均有明确展示。 |
 | **参数设置** | 集中编辑当前实现的所有参数：pack/slice/small-file 尺寸、zstd、排除规则、暂存目录、xattr、硬链接、读取中变化策略。新工作区默认单次上限 **50 GB**；已有工作区保留自己的显式值。 |
-| **定时备份** | 每天/每周/每月指定时间，或每 N 分钟/小时/天。计划持久化；应用运行且已解锁时自动执行。 |
-| **桌面体验** | 原生菜单栏、`⌘1–5` / `⌘⇧B` / `⌘⇧R` / `⌘,` 快捷键、内容化窗口标题、侧边栏锁定、设置 tab、浅色/跟随系统/深色主题。 |
+| **定时备份** | 侧边栏独立页：每天/每周/每月指定时间，或每 N 分钟/小时/天。计划持久化；应用运行且已解锁时自动执行，并保留最近 **10 次**执行日志供排查。 |
+| **桌面体验** | 原生菜单栏、`⌘1–6` / `⌘⇧B` / `⌘⇧R` / `⌘,` 快捷键、内容化窗口标题、侧边栏锁定、定时备份与设置 tab、浅色/跟随系统/深色主题。 |
 | **应用保护** | 单实例文件锁、串行命令队列、运行中关闭守卫、release sidecar SHA-256 校验。 |
 
 ## 架构
@@ -141,7 +141,7 @@ Encry Immortals 使用**应用内调度器**：
 - 每月指定日期 + 时间（短月份使用最后一天）
 - 每 N 分钟 / 小时 / 天（5 分钟～30 天）
 
-计划、`nextRunAt`、`lastRunAt`、`lastError` 都保存在 vault profile 中。
+计划、`nextRunAt`、`lastRunAt`、`lastError` 都保存在 vault profile 中。每次自动执行的结果、退出码、`seq` 和 sidecar stderr 尾部日志写入当前工作区的 `schedule_runs.json`（0600）；侧边栏的「定时备份」页保留最近 10 次，可逐条查看。
 
 **应用必须保持运行并已解锁**，定时任务才会执行。主密码不落盘，所以调度器不能自行解锁；到点锁定时会在解锁后补跑一次，应用完全退出时不会后台执行，下次启动解锁后如已过期会补跑。它是应用内调度器，不是 launchd/Task Scheduler。
 
@@ -202,7 +202,7 @@ dart run tool/verify_bundle.dart \
 
 ```bash
 flutter --no-version-check analyze
-flutter --no-version-check test                     # 102 个单元/组件测试，5 个 integration 默认跳过
+flutter --no-version-check test                     # 116 个单元/组件测试，5 个 integration 默认跳过
 RUN_CORE_INTEGRATION=1 \
 EIMMORTAL_CORE_PATH=/path/to/eimmortal \
   flutter --no-version-check test test/integration

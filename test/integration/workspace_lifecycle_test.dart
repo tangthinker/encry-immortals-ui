@@ -91,12 +91,23 @@ void main() {
 
       final switched = await controller.switchWorkspace(firstId);
       expect(switched, isNull);
-      expect(controller.phase, AppPhase.locked);
+      expect(controller.phase, AppPhase.unlocked);
       expect(controller.activeWorkspace!.id, firstId);
       expect(controller.profile!.configPath, firstProfile.configPath);
+      expect(controller.isWorkspaceUnlocked(firstId), isTrue);
+      expect(controller.isWorkspaceUnlocked(secondId), isTrue);
+
+      expect(controller.lockWorkspace(firstId), isTrue);
+      expect(controller.phase, AppPhase.locked);
+      expect(controller.isWorkspaceUnlocked(firstId), isFalse);
+      expect(controller.isWorkspaceUnlocked(secondId), isTrue);
+
+      expect(controller.lockAll(), isTrue);
+      expect(controller.isWorkspaceUnlocked(secondId), isFalse);
 
       final switchedBack = await controller.switchWorkspace(secondId);
       expect(switchedBack, isNull);
+      expect(controller.phase, AppPhase.locked);
       expect(controller.activeWorkspace!.id, secondId);
       queue.dispose();
     },

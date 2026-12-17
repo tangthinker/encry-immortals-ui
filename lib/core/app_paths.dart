@@ -59,6 +59,9 @@ class AppPaths {
   String get instanceLockFile => p.join(root, 'instance.lock');
   String get preferencesFile => p.join(root, 'preferences.json');
 
+  /// 当前工作区的定时备份执行记录（最多 10 条，0600）。
+  String get scheduleRunsFile => p.join(root, 'schedule_runs.json');
+
   String get workspacesDir => p.join(root, 'workspaces');
   String get workspacesIndexFile => p.join(root, 'workspaces.json');
   String workspaceDir(String id) => p.join(workspacesDir, id);

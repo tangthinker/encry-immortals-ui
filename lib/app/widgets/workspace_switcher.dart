@@ -56,7 +56,8 @@ class _WorkspaceDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '每个工作区拥有独立的 profile、配置文件和本地控制平面；TargetDir 不会被切换操作修改。',
+              '每个工作区拥有独立的 profile、配置文件和本地控制平面；TargetDir 不会被切换操作修改，'
+              '已解锁的工作区在切换后仍可继续执行后台定时备份。',
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.55,
@@ -85,6 +86,8 @@ class _WorkspaceDialog extends StatelessWidget {
                     return _WorkspaceTile(
                       workspace: workspace,
                       selected: workspace.id == activeId,
+                      unlocked: controller.isWorkspaceUnlocked(workspace.id),
+                      scheduleState: controller.scheduleStateFor(workspace.id),
                       enabled: !busy,
                       onTap: () => Navigator.pop(
                         context,
@@ -149,17 +152,28 @@ class _WorkspaceTile extends StatelessWidget {
   const _WorkspaceTile({
     required this.workspace,
     required this.selected,
+    required this.unlocked,
+    required this.scheduleState,
     required this.enabled,
     required this.onTap,
   });
 
   final WorkspaceInfo workspace;
   final bool selected;
+  final bool unlocked;
+  final WorkspaceScheduleState? scheduleState;
   final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final scheduleDesc = scheduleState?.isEnabled == true
+        ? scheduleState!.schedule.description
+        : null;
+    final subtitleParts = <String>[
+      if (workspace.targetDir != null) workspace.targetDir!,
+      if (scheduleDesc != null) '定时：$scheduleDesc',
+    ];
     return ListTile(
       enabled: enabled,
       selected: selected,
@@ -185,6 +199,20 @@ class _WorkspaceTile extends StatelessWidget {
               ),
             ),
           ),
+          if (unlocked) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                '已解锁',
+                style: TextStyle(fontSize: 10, color: AppColors.success),
+              ),
+            ),
+            if (selected) const SizedBox(width: 6),
+          ],
           if (selected)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -199,10 +227,10 @@ class _WorkspaceTile extends StatelessWidget {
             ),
         ],
       ),
-      subtitle: workspace.targetDir == null
+      subtitle: subtitleParts.isEmpty
           ? null
           : Text(
-              workspace.targetDir!,
+              subtitleParts.join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

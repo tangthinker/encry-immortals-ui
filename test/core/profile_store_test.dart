@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:encry_immortals_ui/core/app_paths.dart';
 import 'package:encry_immortals_ui/core/profile.dart';
 import 'package:encry_immortals_ui/core/profile_store.dart';
+import 'package:encry_immortals_ui/core/schedule_run_log.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -54,17 +55,25 @@ void main() {
   test('配置缺失时 load 报可诊断错误', () async {
     await store.saveWithConfig(profile);
     await File(paths.configFile).delete();
-    await expectLater(
-      store.load(),
-      throwsA(isA<ProfileStoreException>()),
-    );
+    await expectLater(store.load(), throwsA(isA<ProfileStoreException>()));
   });
 
-  test('forget 删除本地 vault，但绝不删除 TargetDir', () async {
+  test('forget 删除本地 vault 与执行记录，但绝不删除 TargetDir', () async {
     await store.saveWithConfig(profile);
+    await ScheduleRunLogStore(paths).save(
+      const ScheduleRunLog().add(
+        ScheduledBackupRun(
+          startedAt: DateTime(2026, 10, 24, 12),
+          finishedAt: DateTime(2026, 10, 24, 12, 1),
+          outcome: ScheduledBackupOutcome.success,
+          message: '定时备份完成',
+        ),
+      ),
+    );
     await store.forget(deleteVault: true);
     expect(File(paths.profileFile).existsSync(), isFalse);
     expect(File(paths.configFile).existsSync(), isFalse);
+    expect(File(paths.scheduleRunsFile).existsSync(), isFalse);
     expect(Directory(paths.vaultDir).existsSync(), isFalse);
     expect(File(p.join(profile.targetDir, 'keep.txt')).existsSync(), isTrue);
   });

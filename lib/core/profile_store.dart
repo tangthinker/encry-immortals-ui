@@ -79,6 +79,8 @@ class ProfileStore {
     if (await profileFile.exists()) await profileFile.delete();
     final configFile = File(paths.configFile);
     if (await configFile.exists()) await configFile.delete();
+    final runsFile = File(paths.scheduleRunsFile);
+    if (await runsFile.exists()) await runsFile.delete();
     if (deleteVault) await deleteAppVault(paths.vaultDir);
   }
 

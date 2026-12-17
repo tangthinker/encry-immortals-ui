@@ -95,48 +95,55 @@ class _UnlockScreenState extends State<UnlockScreen> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final profile = controller.profile;
-    final busy = _submitting || controller.unlocking;
 
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 40),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1040),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 840;
-                final info = _LibraryInfo(
-                  controller: controller,
-                  profile: profile,
-                );
-                final form = _UnlockForm(
-                  controller: controller,
-                  password: _password,
-                  focus: _focus,
-                  obscure: _obscure,
-                  busy: busy,
-                  onToggleObscure: () => setState(() => _obscure = !_obscure),
-                  onSubmit: _unlock,
-                  onReset: _reset,
-                );
-                if (wide) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 11, child: info),
-                      const SizedBox(width: 20),
-                      Expanded(flex: 9, child: form),
-                    ],
-                  );
-                }
-                return Column(
-                  children: [info, const SizedBox(height: 20), form],
-                );
-              },
+      body: ListenableBuilder(
+        listenable: Listenable.merge([controller, controller.queue]),
+        builder: (context, _) {
+          final busy =
+              _submitting || controller.unlocking || controller.queue.isBusy;
+          return Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 40),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1040),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wide = constraints.maxWidth >= 840;
+                    final info = _LibraryInfo(
+                      controller: controller,
+                      profile: profile,
+                    );
+                    final form = _UnlockForm(
+                      controller: controller,
+                      password: _password,
+                      focus: _focus,
+                      obscure: _obscure,
+                      busy: busy,
+                      onToggleObscure: () =>
+                          setState(() => _obscure = !_obscure),
+                      onSubmit: _unlock,
+                      onReset: _reset,
+                    );
+                    if (wide) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 11, child: info),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 9, child: form),
+                        ],
+                      );
+                    }
+                    return Column(
+                      children: [info, const SizedBox(height: 20), form],
+                    );
+                  },
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -342,6 +349,12 @@ class _UnlockForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final error = controller.unlockError;
+    final unlockedCount = controller.unlockedWorkspaceCount;
+    final runningId = controller.runningScheduledWorkspaceId;
+    final runningState = runningId == null
+        ? null
+        : controller.scheduleStateFor(runningId);
+    final hasBackground = unlockedCount > 0 || controller.scheduledBackupRunning;
     return Container(
       padding: const EdgeInsets.all(30),
       decoration: BoxDecoration(
@@ -432,6 +445,25 @@ class _UnlockForm extends StatelessWidget {
               ),
             ],
           ),
+          if (hasBackground) ...[
+            const SizedBox(height: 10),
+            NoticeBanner(
+              title: runningState != null
+                  ? '后台正在执行定时备份 · ${runningState.name}'
+                  : '后台仍有 $unlockedCount 个工作区保持解锁',
+              message: runningState != null
+                  ? '当前共有 $unlockedCount 个工作区处于内存解锁状态，队列空闲后可切换或解锁当前工作区。'
+                  : '这些工作区会继续按计划执行定时备份；退出应用或点击「锁定全部」可清除内存中的所有主密码。',
+              color: AppColors.blue,
+              icon: Icons.schedule_rounded,
+              action: unlockedCount > 0
+                  ? TextButton(
+                      onPressed: busy ? null : () => controller.lockAll(),
+                      child: const Text('锁定全部'),
+                    )
+                  : null,
+            ),
+          ],
           const Divider(),
           const SizedBox(height: 12),
           Row(
