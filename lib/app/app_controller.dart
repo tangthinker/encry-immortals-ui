@@ -133,6 +133,8 @@ class AppController extends ChangeNotifier {
   int _workspaceRevision = 0;
   InstanceLock? _instanceLock;
   AppThemeMode _themeMode = AppThemeMode.light;
+  bool _minimizeToTrayOnClose = true;
+  Future<void> Function()? onBeforeQuit;
   Timer? _scheduleTimer;
   String? _runningScheduledWorkspaceId;
   String? _lastScheduledBackupWorkspaceId;
@@ -166,6 +168,7 @@ class AppController extends ChangeNotifier {
   int get refreshRevision => _refreshRevision;
   int get workspaceRevision => _workspaceRevision;
   AppThemeMode get themeMode => _themeMode;
+  bool get minimizeToTrayOnClose => _minimizeToTrayOnClose;
   BackupSchedule get backupSchedule =>
       profile?.schedule ?? const BackupSchedule();
   DateTime? get nextScheduledBackup => backupSchedule.nextRunAt;
@@ -274,7 +277,9 @@ class AppController extends ChangeNotifier {
         }
       }
       await workspaceStore.initialize();
-      _themeMode = (await preferencesStore.load()).themeMode;
+      final prefs = await preferencesStore.load();
+      _themeMode = prefs.themeMode;
+      _minimizeToTrayOnClose = prefs.minimizeToTrayOnClose;
 
       _runtime = await (_runtimeLoader ?? _loadRuntime)();
       await _loadAllWorkspaces();
@@ -831,11 +836,35 @@ class AppController extends ChangeNotifier {
     _themeMode = mode;
     _notify();
     try {
-      await preferencesStore.save(AppPreferences(themeMode: mode));
+      await preferencesStore.save(
+        AppPreferences(
+          themeMode: mode,
+          minimizeToTrayOnClose: _minimizeToTrayOnClose,
+        ),
+      );
     } catch (error) {
       _themeMode = previous;
       _notify();
       throw StateError('无法保存外观设置：$error');
+    }
+  }
+
+  Future<void> setMinimizeToTrayOnClose(bool enabled) async {
+    if (_minimizeToTrayOnClose == enabled) return;
+    final previous = _minimizeToTrayOnClose;
+    _minimizeToTrayOnClose = enabled;
+    _notify();
+    try {
+      await preferencesStore.save(
+        AppPreferences(
+          themeMode: _themeMode,
+          minimizeToTrayOnClose: enabled,
+        ),
+      );
+    } catch (error) {
+      _minimizeToTrayOnClose = previous;
+      _notify();
+      throw StateError('无法保存托盘设置：$error');
     }
   }
 
@@ -1297,6 +1326,14 @@ class AppController extends ChangeNotifier {
     }
     for (final item in _sessions.values) {
       item.lock();
+    }
+    final beforeQuit = onBeforeQuit;
+    if (beforeQuit != null) {
+      try {
+        await beforeQuit();
+      } catch (_) {
+        // 退出清理失败不应阻止进程结束。
+      }
     }
     await _instanceLock?.release();
     _instanceLock = null;

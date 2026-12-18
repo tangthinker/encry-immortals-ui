@@ -11,6 +11,12 @@ class MainFlutterWindow: NSWindow {
     self.center()
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    if let appDelegate = NSApp.delegate as? AppDelegate {
+      appDelegate.configureTray(
+        binaryMessenger: flutterViewController.engine.binaryMessenger,
+        window: self
+      )
+    }
 
     super.awakeFromNib()
   }

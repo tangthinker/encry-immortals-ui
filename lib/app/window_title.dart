@@ -29,3 +29,25 @@ Future<void> closeAppWindow() async {
     // 由调用方/关闭守卫处理失败。
   }
 }
+
+Future<void> showAppWindow() async {
+  if (!_windowManagerReady) return;
+  try {
+    if (await windowManager.isMinimized()) {
+      await windowManager.restore();
+    }
+    await windowManager.show();
+    await windowManager.focus();
+  } catch (_) {
+    // 单元测试或窗口插件不可用时忽略。
+  }
+}
+
+Future<void> hideAppWindow() async {
+  if (!_windowManagerReady) return;
+  try {
+    await windowManager.hide();
+  } catch (_) {
+    // 单元测试或窗口插件不可用时忽略。
+  }
+}

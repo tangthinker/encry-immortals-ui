@@ -33,9 +33,11 @@ class _SettingsPageState extends State<SettingsPage> {
   late GlobalKey<VaultSettingsFormState> _settingsKey;
   bool _saving = false;
   bool _savingTheme = false;
+  bool _savingTray = false;
   bool _checkingLocks = false;
   String? _saveError;
   String? _themeError;
+  String? _trayError;
 
   @override
   void initState() {
@@ -137,6 +139,23 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) setState(() => _themeError = '$error');
     } finally {
       if (mounted) setState(() => _savingTheme = false);
+    }
+  }
+
+  Future<void> _setMinimizeToTrayOnClose(bool enabled) async {
+    if (_savingTray || widget.controller.minimizeToTrayOnClose == enabled) {
+      return;
+    }
+    setState(() {
+      _savingTray = true;
+      _trayError = null;
+    });
+    try {
+      await widget.controller.setMinimizeToTrayOnClose(enabled);
+    } catch (error) {
+      if (mounted) setState(() => _trayError = '$error');
+    } finally {
+      if (mounted) setState(() => _savingTray = false);
     }
   }
 
@@ -605,10 +624,37 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 18),
               SectionCard(
                 title: '应用',
-                subtitle: '本地数据与退出',
+                subtitle: '后台托盘、本地数据与退出',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    ListenableBuilder(
+                      listenable: controller,
+                      builder: (context, _) => _ActionRow(
+                        icon: Icons.layers_outlined,
+                        title: '关闭窗口时后台驻留托盘',
+                        description: Platform.isMacOS
+                            ? '开启后关闭主窗口会隐藏界面并保留顶部菜单栏图标，已解锁工作区的定时备份继续运行；点击菜单栏图标或程序坞图标可随时恢复，退出应用才会清除内存主密码。'
+                            : '开启后关闭主窗口会隐藏到任务栏右下角托盘，已解锁工作区的定时备份继续运行；点击托盘图标可恢复主窗口，在托盘菜单退出才会清除内存主密码。',
+                        button: Switch(
+                          value: controller.minimizeToTrayOnClose,
+                          onChanged: _savingTray
+                              ? null
+                              : _setMinimizeToTrayOnClose,
+                        ),
+                      ),
+                    ),
+                    if (_trayError != null) ...[
+                      const SizedBox(height: 8),
+                      NoticeBanner(
+                        title: '托盘设置未保存',
+                        message: _trayError!,
+                        color: AppColors.danger,
+                        icon: Icons.error_outline_rounded,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    const Divider(),
                     InfoRow(
                       label: '应用数据',
                       value: controller.paths.root,

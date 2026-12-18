@@ -27,23 +27,43 @@ enum AppThemeMode {
 }
 
 class AppPreferences {
-  const AppPreferences({this.themeMode = AppThemeMode.light});
+  const AppPreferences({
+    this.themeMode = AppThemeMode.light,
+    this.minimizeToTrayOnClose = true,
+  });
 
   static const int currentSchema = 1;
 
   final AppThemeMode themeMode;
+  final bool minimizeToTrayOnClose;
+
+  AppPreferences copyWith({
+    AppThemeMode? themeMode,
+    bool? minimizeToTrayOnClose,
+  }) {
+    return AppPreferences(
+      themeMode: themeMode ?? this.themeMode,
+      minimizeToTrayOnClose:
+          minimizeToTrayOnClose ?? this.minimizeToTrayOnClose,
+    );
+  }
 
   Map<String, Object?> toJson() => {
     'schema': currentSchema,
     'theme_mode': themeMode.name,
+    'minimize_to_tray_on_close': minimizeToTrayOnClose,
   };
 
   factory AppPreferences.fromJson(Map<String, Object?> json) {
-    return AppPreferences(themeMode: AppThemeMode.parse(json['theme_mode']));
+    final rawTray = json['minimize_to_tray_on_close'];
+    return AppPreferences(
+      themeMode: AppThemeMode.parse(json['theme_mode']),
+      minimizeToTrayOnClose: rawTray is bool ? rawTray : true,
+    );
   }
 }
 
-/// 应用级外观偏好，独立于 vault profile；移除本地配置不会重置主题。
+/// 应用级偏好（外观、托盘驻留等），独立于 vault profile；移除本地配置不会重置。
 class AppPreferencesStore {
   AppPreferencesStore(this.paths);
 

@@ -131,4 +131,35 @@ void main() {
     expect(controller.phase, AppPhase.onboarding);
     expect(File(paths.profileFile).existsSync(), isFalse);
   });
+
+  test('托盘驻留设置默认开启，修改后持久化且与主题互不覆盖', () async {
+    final first = AppController(
+      paths: paths,
+      runtimeLoader: () async => fakeRuntime(),
+      acquireInstanceLock: false,
+    );
+    await first.initialize();
+    expect(first.minimizeToTrayOnClose, isTrue);
+
+    await first.setMinimizeToTrayOnClose(false);
+    expect(first.minimizeToTrayOnClose, isFalse);
+
+    await first.setThemeMode(AppThemeMode.dark);
+    expect(first.minimizeToTrayOnClose, isFalse);
+    first.dispose();
+
+    final second = AppController(
+      paths: paths,
+      runtimeLoader: () async => fakeRuntime(),
+      acquireInstanceLock: false,
+    );
+    addTearDown(second.dispose);
+    await second.initialize();
+    expect(second.themeMode, AppThemeMode.dark);
+    expect(second.minimizeToTrayOnClose, isFalse);
+
+    await second.setMinimizeToTrayOnClose(true);
+    expect(second.minimizeToTrayOnClose, isTrue);
+    expect(second.themeMode, AppThemeMode.dark);
+  });
 }
