@@ -1,8 +1,10 @@
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/vault_settings.dart';
 import '../theme.dart';
+import 'mac_controls.dart';
 import 'section_card.dart';
 
 /// 普通参数 + 高级参数的共用编辑器；onboarding 与设置页使用同一份校验逻辑。
@@ -223,51 +225,25 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
         const SizedBox(height: 16),
         Text('扫描模式', style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(
+        MacSegmentedControl<String>(
+          value: _scanMode,
+          enabled: widget.enabled,
+          items: const [
+            MacSegmentedItem(
               value: 'fast',
-              label: Text('快速'),
-              icon: Icon(Icons.bolt_rounded, size: 15),
+              label: '快速',
+              icon: CupertinoIcons.bolt,
             ),
-            ButtonSegment(
+            MacSegmentedItem(
               value: 'strict',
-              label: Text('严格'),
-              icon: Icon(Icons.fingerprint_rounded, size: 15),
+              label: '严格',
+              icon: CupertinoIcons.checkmark_seal,
             ),
           ],
-          selected: {_scanMode},
-          showSelectedIcon: false,
-          style: ButtonStyle(
-            backgroundColor: WidgetStateProperty.resolveWith((states) {
-              return states.contains(WidgetState.selected)
-                  ? AppColors.accent
-                  : AppColors.surfaceRaised;
-            }),
-            foregroundColor: WidgetStateProperty.resolveWith((states) {
-              return states.contains(WidgetState.selected)
-                  ? AppColors.onAccent
-                  : AppColors.text;
-            }),
-            iconColor: WidgetStateProperty.resolveWith((states) {
-              return states.contains(WidgetState.selected)
-                  ? AppColors.onAccent
-                  : AppColors.muted;
-            }),
-            overlayColor: WidgetStatePropertyAll(
-              AppColors.accent.withValues(alpha: 0.12),
-            ),
-            side: WidgetStatePropertyAll(BorderSide(color: AppColors.border)),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-          onSelectionChanged: widget.enabled
-              ? (values) {
-                  setState(() => _scanMode = values.first);
-                  _emit();
-                }
-              : null,
+          onChanged: (next) {
+            setState(() => _scanMode = next);
+            _emit();
+          },
         ),
         const SizedBox(height: 6),
         Text(
@@ -300,39 +276,45 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
             title: '参数不合法',
             message: _error!,
             color: AppColors.danger,
-            icon: Icons.error_outline_rounded,
+            icon: CupertinoIcons.exclamationmark_circle,
           ),
         ],
         if (widget.showAdvanced) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.borderSoft),
-            ),
-            child: Material(
-              color: AppColors.surfaceRaised,
-              borderRadius: BorderRadius.circular(10),
-              clipBehavior: Clip.antiAlias,
-              child: ExpansionTile(
-                tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-                childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-                iconColor: AppColors.muted,
-                collapsedIconColor: AppColors.muted,
-                title: Text(
-                  '高级参数',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text,
-                  ),
-                ),
-                subtitle: Text(
-                  'pack/slice 尺寸、暂存目录、xattr 与硬链接策略；不了解时保持默认',
-                  style: TextStyle(fontSize: 10.5, color: AppColors.faint),
-                ),
-                children: _buildAdvanced(context),
+              color: AppColors.surfaceRaised.withValues(
+                alpha: AppColors.isDark ? 0.55 : 0.75,
               ),
+              borderRadius: BorderRadius.circular(8.5),
+              border: Border.all(color: AppColors.borderSoft, width: 0.6),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              shape: const Border(),
+              collapsedShape: const Border(),
+              backgroundColor: Colors.transparent,
+              collapsedBackgroundColor: Colors.transparent,
+              tilePadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 2,
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              iconColor: AppColors.muted,
+              collapsedIconColor: AppColors.muted,
+              title: Text(
+                '高级参数',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
+              ),
+              subtitle: Text(
+                'pack/slice 尺寸、暂存目录、xattr 与硬链接策略；不了解时保持默认',
+                style: TextStyle(fontSize: 10.5, color: AppColors.faint),
+              ),
+              children: _buildAdvanced(context),
             ),
           ),
         ],
@@ -349,7 +331,7 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
             'pack/slice/small_file 会被记入每次提交的参数快照；已有快照仍可读取。'
             '调小 pack 会让同步/重传粒度更细，但 pack 数量更多。',
         color: AppColors.amber,
-        icon: Icons.warning_amber_rounded,
+        icon: CupertinoIcons.exclamationmark_triangle_fill,
       ),
       const SizedBox(height: 14),
       LayoutBuilder(
@@ -461,7 +443,7 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
         ],
       ),
       const SizedBox(height: 14),
-      SwitchListTile(
+      SwitchListTile.adaptive(
         contentPadding: EdgeInsets.zero,
         value: _ignoreXattr,
         onChanged: widget.enabled

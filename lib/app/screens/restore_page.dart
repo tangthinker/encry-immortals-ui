@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -13,6 +14,7 @@ import '../../core/progress.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/log_panel.dart';
+import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
 
@@ -333,7 +335,7 @@ class _RestorePageState extends State<RestorePage> {
     final busy = _running || widget.controller.queue.isBusy;
     final hasCommits = _commits.isNotEmpty;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(32, 28, 32, 48),
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 44),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 960),
@@ -349,7 +351,7 @@ class _RestorePageState extends State<RestorePage> {
                   dense: true,
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
               if (_historyError != null) ...[
                 NoticeBanner(
                   title: '读取历史失败',
@@ -468,7 +470,7 @@ class _RestorePageState extends State<RestorePage> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: SwitchListTile(
+                          child: SwitchListTile.adaptive(
                             contentPadding: EdgeInsets.zero,
                             value: _skipMissing,
                             onChanged: busy
@@ -489,7 +491,7 @@ class _RestorePageState extends State<RestorePage> {
                         ),
                       ],
                     ),
-                    SwitchListTile(
+                    SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       value: _waitForPacks,
                       onChanged: busy
@@ -527,7 +529,7 @@ class _RestorePageState extends State<RestorePage> {
                           onPressed: busy || !hasCommits || _selectedSeq == null
                               ? null
                               : () => _execute(dryRun: true),
-                          icon: const Icon(Icons.preview_outlined, size: 16),
+                          icon: const Icon(CupertinoIcons.eye, size: 14.5),
                           label: const Text('预演'),
                         ),
                         const SizedBox(width: 10),
@@ -536,15 +538,14 @@ class _RestorePageState extends State<RestorePage> {
                               ? null
                               : () => _execute(dryRun: false),
                           icon: busy
-                              ?  SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppColors.onAccent,
-                                  ),
+                              ? MacSpinner(
+                                  size: 14,
+                                  color: AppColors.onAccent,
                                 )
-                              : const Icon(Icons.restore_rounded, size: 17),
+                              : const Icon(
+                                  CupertinoIcons.arrow_counterclockwise,
+                                  size: 15,
+                                ),
                           label: Text(busy ? '运行中…' : '开始恢复'),
                         ),
                         const Spacer(),
@@ -620,7 +621,7 @@ class _RestorePageState extends State<RestorePage> {
                   title: _exitCode?.label ?? '恢复未完成',
                   message: _error!,
                   color: AppColors.danger,
-                  icon: Icons.error_outline_rounded,
+                  icon: CupertinoIcons.exclamationmark_circle,
                 ),
               ],
               if (_logs.isNotEmpty) ...[
@@ -666,10 +667,10 @@ class _DoctorCard extends StatelessWidget {
                 children: [
                   Icon(
                     checks[index].status == DoctorStatus.pass
-                        ? Icons.check_circle_outline_rounded
+                        ? CupertinoIcons.checkmark_circle
                         : checks[index].status == DoctorStatus.fail
-                        ? Icons.error_outline_rounded
-                        : Icons.info_outline_rounded,
+                        ? CupertinoIcons.exclamationmark_circle
+                        : CupertinoIcons.info,
                     size: 14,
                     color: checks[index].status == DoctorStatus.pass
                         ? AppColors.success
@@ -788,7 +789,7 @@ class _RestoreResultCard extends StatelessWidget {
               title: '恢复不完整',
               message: '存在缺失 pack 或文件；这不是完整快照。请等待同步后重试，或确认接受部分恢复。',
               color: AppColors.amber,
-              icon: Icons.warning_amber_rounded,
+              icon: CupertinoIcons.exclamationmark_triangle_fill,
             ),
           ],
           if ((summary.corrupt ?? []).isNotEmpty) ...[
@@ -797,7 +798,7 @@ class _RestoreResultCard extends StatelessWidget {
               title: '检测到损坏文件',
               message: (summary.corrupt ?? []).join('\n'),
               color: AppColors.danger,
-              icon: Icons.error_outline_rounded,
+              icon: CupertinoIcons.exclamationmark_circle,
             ),
           ],
           if ((summary.missingPacks ?? []).isNotEmpty) ...[

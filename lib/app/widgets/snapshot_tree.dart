@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/core_models.dart';
@@ -50,7 +51,7 @@ class _SnapshotTreeState extends State<SnapshotTree> {
           controller: _search,
           decoration: const InputDecoration(
             hintText: '按路径过滤…',
-            prefixIcon: Icon(Icons.search_rounded, size: 17),
+            prefixIcon: Icon(CupertinoIcons.search, size: 15),
             isDense: true,
           ),
         ),
@@ -194,7 +195,7 @@ class _FlatRow {
   final int depth;
 }
 
-class _TreeRow extends StatelessWidget {
+class _TreeRow extends StatefulWidget {
   const _TreeRow({
     required this.node,
     required this.depth,
@@ -210,18 +211,37 @@ class _TreeRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
+  State<_TreeRow> createState() => _TreeRowState();
+}
+
+class _TreeRowState extends State<_TreeRow> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        hoverColor: AppColors.surfaceRaised,
-        child: Padding(
+    final node = widget.node;
+    final expanded = widget.expanded;
+    final highlight = widget.highlight;
+    final clickable = widget.onTap != null;
+    return MouseRegion(
+      cursor: clickable ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
           padding: EdgeInsets.only(
-            left: 6 + depth * 16,
+            left: 6 + widget.depth * 16,
             right: 8,
             top: 5,
             bottom: 5,
+          ),
+          decoration: BoxDecoration(
+            color: _hovered && clickable
+                ? AppColors.text.withValues(alpha: 0.045)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(5.5),
           ),
           child: Row(
             children: [
@@ -230,20 +250,20 @@ class _TreeRow extends StatelessWidget {
                 child: node.isDir
                     ? Icon(
                         expanded
-                            ? Icons.keyboard_arrow_down_rounded
-                            : Icons.keyboard_arrow_right_rounded,
-                        size: 15,
+                            ? CupertinoIcons.chevron_down
+                            : CupertinoIcons.chevron_right,
+                        size: 11.5,
                         color: AppColors.faint,
                       )
                     : null,
               ),
               Icon(
                 node.isDir
-                    ? Icons.folder_outlined
+                    ? CupertinoIcons.folder_fill
                     : node.target != null
-                    ? Icons.link_rounded
-                    : Icons.insert_drive_file_outlined,
-                size: 14,
+                    ? CupertinoIcons.link
+                    : CupertinoIcons.doc_text,
+                size: 13.5,
                 color: node.isDir ? AppColors.amber : AppColors.blue,
               ),
               const SizedBox(width: 7),
@@ -262,7 +282,7 @@ class _TreeRow extends StatelessWidget {
               if (!node.isDir)
                 Text(
                   formatBytes(node.size),
-                  style:  TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Menlo',
                     fontSize: 10,
                     color: AppColors.faint,
@@ -274,7 +294,7 @@ class _TreeRow extends StatelessWidget {
                   '→ ${node.target}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style:  TextStyle(fontSize: 10, color: AppColors.faint),
+                  style: TextStyle(fontSize: 10, color: AppColors.faint),
                 ),
               ],
             ],

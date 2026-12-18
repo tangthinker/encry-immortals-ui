@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -13,6 +14,7 @@ import '../../core/lock_inspector.dart';
 import '../../core/vault_session.dart';
 import '../../core/vault_settings.dart';
 import '../theme.dart';
+import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
 import '../widgets/workspace_switcher.dart';
@@ -159,28 +161,6 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  ButtonStyle _themeSegmentStyle() {
-    return ButtonStyle(
-      backgroundColor: WidgetStateProperty.resolveWith((states) {
-        return states.contains(WidgetState.selected)
-            ? AppColors.accent
-            : AppColors.surfaceRaised;
-      }),
-      foregroundColor: WidgetStateProperty.resolveWith((states) {
-        return states.contains(WidgetState.selected)
-            ? AppColors.onAccent
-            : AppColors.text;
-      }),
-      overlayColor: WidgetStatePropertyAll(
-        AppColors.accent.withValues(alpha: 0.12),
-      ),
-      side: WidgetStatePropertyAll(BorderSide(color: AppColors.border)),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-    );
-  }
-
   Future<void> _diagnoseLocks() async {
     final session = widget.controller.session;
     final profile = widget.controller.profile;
@@ -293,10 +273,10 @@ class _SettingsPageState extends State<SettingsPage> {
     final runtime = controller.runtime;
     final busy = controller.queue.isBusy;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(32, 28, 32, 48),
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 44),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 980),
+          constraints: const BoxConstraints(maxWidth: 960),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -307,11 +287,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     ? null
                     : TextButton.icon(
                         onPressed: widget.onDone,
-                        icon: const Icon(Icons.check_rounded, size: 16),
+                        icon: const Icon(CupertinoIcons.checkmark, size: 14),
                         label: const Text('完成'),
                       ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
               SectionCard(
                 title: '当前库',
                 subtitle: '每个工作区独立 profile 与 config.toml；源根目录创建后固定',
@@ -395,41 +375,44 @@ class _SettingsPageState extends State<SettingsPage> {
                         onPressed: busy
                             ? null
                             : () => showWorkspaceSwitcher(context, controller),
-                        icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                        icon: const Icon(
+                          CupertinoIcons.arrow_2_circlepath,
+                          size: 14.5,
+                        ),
                         label: const Text('切换 / 新建 / 导入工作区'),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               SectionCard(
                 title: '外观',
                 subtitle: '默认浅色；切换后立即保存，下次启动继续使用',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SegmentedButton<AppThemeMode>(
-                      segments: const [
-                        ButtonSegment(
+                    MacSegmentedControl<AppThemeMode>(
+                      value: widget.controller.themeMode,
+                      enabled: !_savingTheme && !busy,
+                      items: const [
+                        MacSegmentedItem(
                           value: AppThemeMode.light,
-                          label: Text('浅色'),
+                          label: '浅色',
+                          icon: CupertinoIcons.sun_max,
                         ),
-                        ButtonSegment(
+                        MacSegmentedItem(
                           value: AppThemeMode.system,
-                          label: Text('跟随系统'),
+                          label: '跟随系统',
+                          icon: CupertinoIcons.desktopcomputer,
                         ),
-                        ButtonSegment(
+                        MacSegmentedItem(
                           value: AppThemeMode.dark,
-                          label: Text('深色'),
+                          label: '深色',
+                          icon: CupertinoIcons.moon,
                         ),
                       ],
-                      selected: {widget.controller.themeMode},
-                      showSelectedIcon: false,
-                      style: _themeSegmentStyle(),
-                      onSelectionChanged: _savingTheme || busy
-                          ? null
-                          : (values) => _setThemeMode(values.first),
+                      onChanged: _setThemeMode,
                     ),
                     if (_themeError != null) ...[
                       const SizedBox(height: 12),
@@ -437,7 +420,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         title: '外观未保存',
                         message: _themeError!,
                         color: AppColors.danger,
-                        icon: Icons.error_outline_rounded,
+                        icon: CupertinoIcons.exclamationmark_circle,
                       ),
                     ],
                     const SizedBox(height: 10),
@@ -445,12 +428,12 @@ class _SettingsPageState extends State<SettingsPage> {
                       widget.controller.themeMode == AppThemeMode.system
                           ? '当前跟随系统外观；系统切换时立即更新。'
                           : '当前固定${widget.controller.themeMode.label}${widget.controller.themeMode == AppThemeMode.light ? '（默认）' : ''}。',
-                      style: TextStyle(fontSize: 10.5, color: AppColors.faint),
+                      style: TextStyle(fontSize: 11, color: AppColors.faint),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               SectionCard(
                 title: '备份参数',
                 subtitle: '普通参数与高级参数；保存后写入 config.toml（0600）',
@@ -473,7 +456,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         title: '参数未保存',
                         message: _saveError!,
                         color: AppColors.danger,
-                        icon: Icons.error_outline_rounded,
+                        icon: CupertinoIcons.exclamationmark_circle,
                       ),
                     ],
                     const SizedBox(height: 12),
@@ -481,7 +464,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       alignment: Alignment.centerRight,
                       child: OutlinedButton.icon(
                         onPressed: busy || _saving ? null : _saveSettings,
-                        icon: const Icon(Icons.save_outlined, size: 16),
+                        icon: const Icon(CupertinoIcons.floppy_disk, size: 14.5),
                         label: Text(_saving ? '保存中…' : '保存参数'),
                       ),
                     ),
@@ -489,12 +472,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     Text(
                       '修改会立即写入本地配置，并在下一次 sidecar 命令时生效；'
                       '修改 TargetDir 或换源需要重新创建/加入库。',
-                      style: TextStyle(fontSize: 10.5, color: AppColors.faint),
+                      style: TextStyle(fontSize: 11, color: AppColors.faint),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               SectionCard(
                 title: '核心与完整性',
                 subtitle: '所有数据事实以 sidecar JSON 为准',
@@ -551,7 +534,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               SectionCard(
                 title: '安全',
                 subtitle: '敏感操作需要重新确认',
@@ -559,7 +542,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _ActionRow(
-                      icon: Icons.key_rounded,
+                      icon: CupertinoIcons.lock_shield,
                       title: '导出 Armor Key',
                       description: '需要再次验证主密码；导出的字符串不会写入日志。',
                       button: OutlinedButton(
@@ -569,7 +552,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const Divider(),
                     _ActionRow(
-                      icon: Icons.construction_outlined,
+                      icon: CupertinoIcons.wrench,
                       title: '写锁诊断',
                       description: '检查 TargetDir/.eimmortal.lock 与控制锁；删除写锁属于高风险操作，需要明确确认。',
                       button: OutlinedButton(
@@ -581,7 +564,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const Divider(),
                     _ActionRow(
-                      icon: Icons.lock_outline_rounded,
+                      icon: CupertinoIcons.lock,
                       title: '立即锁定',
                       description: controller.unlockedWorkspaceCount > 1
                           ? '仅锁定当前工作区并返回解锁页；其余已解锁工作区仍可继续执行后台定时备份。'
@@ -594,7 +577,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     if (controller.unlockedWorkspaceCount > 1) ...[
                       const Divider(),
                       _ActionRow(
-                        icon: Icons.lock_reset_rounded,
+                        icon: CupertinoIcons.lock_rotation,
                         title: '锁定全部工作区',
                         description:
                             '清除内存中全部 ${controller.unlockedWorkspaceCount} 个已解锁工作区的主密码，所有后台定时备份将暂停。',
@@ -606,7 +589,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ],
                     const Divider(),
                     _ActionRow(
-                      icon: Icons.delete_outline_rounded,
+                      icon: CupertinoIcons.trash,
                       title: '移除当前工作区配置',
                       description: '删除 profile、config.toml 与本地控制平面（vault）；TargetDir 不会被删除。',
                       danger: true,
@@ -621,7 +604,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               SectionCard(
                 title: '应用',
                 subtitle: '后台托盘、本地数据与退出',
@@ -631,12 +614,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     ListenableBuilder(
                       listenable: controller,
                       builder: (context, _) => _ActionRow(
-                        icon: Icons.layers_outlined,
+                        icon: CupertinoIcons.macwindow,
                         title: '关闭窗口时后台驻留托盘',
                         description: Platform.isMacOS
                             ? '开启后关闭主窗口会隐藏界面并保留顶部菜单栏图标，已解锁工作区的定时备份继续运行；点击菜单栏图标或程序坞图标可随时恢复，退出应用才会清除内存主密码。'
                             : '开启后关闭主窗口会隐藏到任务栏右下角托盘，已解锁工作区的定时备份继续运行；点击托盘图标可恢复主窗口，在托盘菜单退出才会清除内存主密码。',
-                        button: Switch(
+                        button: Switch.adaptive(
                           value: controller.minimizeToTrayOnClose,
                           onChanged: _savingTray
                               ? null
@@ -650,7 +633,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         title: '托盘设置未保存',
                         message: _trayError!,
                         color: AppColors.danger,
-                        icon: Icons.error_outline_rounded,
+                        icon: CupertinoIcons.exclamationmark_circle,
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -664,7 +647,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         onPressed: () => controller.platform.revealPath(
                           controller.paths.root,
                         ),
-                        icon: const Icon(Icons.folder_open_rounded, size: 16),
+                        icon: const Icon(CupertinoIcons.folder_open, size: 15),
                         tooltip: '打开应用数据目录',
                       ),
                     ),
@@ -678,7 +661,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       children: [
                         OutlinedButton.icon(
                           onPressed: busy ? null : _quit,
-                          icon: const Icon(Icons.logout_rounded, size: 16),
+                          icon: const Icon(CupertinoIcons.power, size: 14.5),
                           label: const Text('退出应用'),
                         ),
                         const Spacer(),
@@ -711,7 +694,7 @@ class _CopyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       onPressed: value == null ? null : () => onCopy(value!),
-      icon: const Icon(Icons.copy_rounded, size: 15),
+      icon: const Icon(CupertinoIcons.doc_on_doc, size: 14.5),
       tooltip: '复制',
       visualDensity: VisualDensity.compact,
     );
@@ -979,7 +962,7 @@ class _ExportKeyDialogState extends State<_ExportKeyDialog> {
                       title: '只保存在内存与剪贴板',
                       message: '不要把 Armor Key 发到聊天工具或写入明文文件；建议保存到密码管理器。',
                       color: AppColors.amber,
-                      icon: Icons.key_rounded,
+                      icon: CupertinoIcons.lock_shield,
                     ),
                     const SizedBox(height: 14),
                     Text(
@@ -999,7 +982,7 @@ class _ExportKeyDialogState extends State<_ExportKeyDialog> {
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: () => _copy(key.armor),
-                      icon: const Icon(Icons.copy_rounded, size: 15),
+                      icon: const Icon(CupertinoIcons.doc_on_doc, size: 14.5),
                       label: const Text('复制单行版'),
                     ),
                     const SizedBox(height: 8),
@@ -1034,7 +1017,7 @@ class _ExportKeyDialogState extends State<_ExportKeyDialog> {
         else
           FilledButton.icon(
             onPressed: () => _copy(key.armor),
-            icon: const Icon(Icons.copy_rounded, size: 16),
+            icon: const Icon(CupertinoIcons.doc_on_doc, size: 14.5),
             label: const Text('复制 Armor Key'),
           ),
       ],
@@ -1130,8 +1113,8 @@ class _LockDiagnosticsDialogState extends State<_LockDiagnosticsDialog> {
                     : '写入锁当前不存在。',
                 color: _target.locked ? AppColors.amber : AppColors.success,
                 icon: _target.locked
-                    ? Icons.warning_amber_rounded
-                    : Icons.check_circle_outline_rounded,
+                    ? CupertinoIcons.exclamationmark_triangle_fill
+                    : CupertinoIcons.checkmark_circle,
               ),
               const SizedBox(height: 14),
               InfoRow(

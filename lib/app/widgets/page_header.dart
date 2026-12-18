@@ -28,20 +28,20 @@ class PageHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                style:  TextStyle(
-                  fontSize: 25,
-                  height: 1.2,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
+                style: TextStyle(
+                  fontSize: 20,
+                  height: 1.25,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.3,
                   color: AppColors.text,
                 ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 3),
               Text(
                 subtitle,
-                style:  TextStyle(
-                  fontSize: 12.5,
-                  height: 1.5,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
                   color: AppColors.faint,
                 ),
               ),

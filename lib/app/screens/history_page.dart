@@ -1,9 +1,11 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
 import '../../core/core_models.dart';
 import '../format.dart';
 import '../theme.dart';
+import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
 import '../widgets/snapshot_tree.dart';
@@ -175,7 +177,7 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 28, 32, 36),
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 30),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -184,33 +186,27 @@ class _HistoryPageState extends State<HistoryPage> {
             subtitle: '提交列表来自 log；详情来自 show；文件树来自 ls --at',
             trailing: TextButton.icon(
               onPressed: _loading ? null : () => _loadHistory(),
-              icon: const Icon(Icons.refresh_rounded, size: 16),
+              icon: const Icon(CupertinoIcons.arrow_clockwise, size: 14),
               label: const Text('刷新'),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           if (_error != null) ...[
             NoticeBanner(
               title: '读取历史失败',
               message: _error!,
               color: AppColors.danger,
-              icon: Icons.error_outline_rounded,
+              icon: CupertinoIcons.exclamationmark_circle,
             ),
             const SizedBox(height: 14),
           ],
           Expanded(
             child: _loading && _commits.isEmpty
-                ? const Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
+                ? const Center(child: MacSpinner(size: 18))
                 : _commits.isEmpty
-                ? SectionCard(
+                ? const SectionCard(
                     child: EmptyState(
-                      icon: Icons.history_rounded,
+                      icon: CupertinoIcons.clock,
                       title: '还没有提交',
                       message: '去“备份”页完成第一次备份后，这里会显示提交历史与文件快照。',
                     ),
@@ -219,14 +215,14 @@ class _HistoryPageState extends State<HistoryPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
-                        width: 320,
+                        width: 300,
                         child: _CommitList(
                           commits: _commits,
                           selectedSeq: _selectedSeq,
                           onSelect: _select,
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: _DetailPanel(
                           detail: _detail,
@@ -268,17 +264,26 @@ class _CommitList extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderSoft, width: 0.6),
+        boxShadow: AppColors.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: AppColors.controlShadow,
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
             child: Row(
               children: [
-                 Text(
+                Text(
                   '提交',
                   style: TextStyle(
                     fontSize: 12.5,
@@ -289,9 +294,10 @@ class _CommitList extends StatelessWidget {
                 const Spacer(),
                 Text(
                   '${commits.length}',
-                  style:  TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.faint,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -300,86 +306,113 @@ class _CommitList extends StatelessWidget {
           const Divider(),
           Expanded(
             child: ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 6),
               itemCount: commits.length,
               itemBuilder: (context, index) {
                 final commit = commits[index];
                 final selected = commit.seq == selectedSeq;
-                return Material(
-                  color: selected
-                      ? AppColors.accent.withValues(alpha: 0.07)
-                      : Colors.transparent,
-                  child: InkWell(
-                    onTap: () => onSelect(commit.seq),
-                    hoverColor: AppColors.surfaceRaised,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(
-                            width: 2,
-                            color: selected
-                                ? AppColors.accent
-                                : Colors.transparent,
-                          ),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                'seq ${commit.seq}',
-                                style: TextStyle(
-                                  fontFamily: 'Menlo',
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: selected
-                                      ? AppColors.accent
-                                      : AppColors.text,
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                formatDateTime(commit.timestamp),
-                                style:  TextStyle(
-                                  fontSize: 10,
-                                  color: AppColors.faint,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            commit.message.isEmpty ? '（无提交信息）' : commit.message,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style:  TextStyle(
-                              fontSize: 11.5,
-                              height: 1.4,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            '${commit.ops} ops · ${commit.packs} packs',
-                            style:  TextStyle(
-                              fontSize: 10,
-                              color: AppColors.faint,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                return _CommitRow(
+                  commit: commit,
+                  selected: selected,
+                  onTap: () => onSelect(commit.seq),
                 );
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CommitRow extends StatefulWidget {
+  const _CommitRow({
+    required this.commit,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final CommitEntry commit;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_CommitRow> createState() => _CommitRowState();
+}
+
+class _CommitRowState extends State<_CommitRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final commit = widget.commit;
+    final selected = widget.selected;
+    final primaryText = selected ? AppColors.onAccent : AppColors.text;
+    final secondaryText = selected
+        ? AppColors.onAccent.withValues(alpha: 0.88)
+        : AppColors.muted;
+    final metaText = selected
+        ? AppColors.onAccent.withValues(alpha: 0.78)
+        : AppColors.faint;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.accent
+                : (_hovered
+                      ? AppColors.text.withValues(alpha: 0.045)
+                      : Colors.transparent),
+            borderRadius: BorderRadius.circular(7.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'seq ${commit.seq}',
+                    style: TextStyle(
+                      fontFamily: 'Menlo',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: primaryText,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    formatDateTime(commit.timestamp),
+                    style: TextStyle(fontSize: 10, color: metaText),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                commit.message.isEmpty ? '（无提交信息）' : commit.message,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.4,
+                  color: secondaryText,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${commit.ops} ops · ${commit.packs} packs',
+                style: TextStyle(fontSize: 10, color: metaText),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -415,8 +448,17 @@ class _DetailPanel extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderSoft, width: 0.6),
+        boxShadow: AppColors.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: AppColors.controlShadow,
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -424,15 +466,9 @@ class _DetailPanel extends StatelessWidget {
           if (detail == null) ...[
             Expanded(
               child: loading
-                  ? const Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
+                  ? const Center(child: MacSpinner(size: 18))
                   : EmptyState(
-                      icon: Icons.article_outlined,
+                      icon: CupertinoIcons.doc_text,
                       title: error == null ? '选择一个提交' : '读取详情失败',
                       message: error ?? '左侧列表中的每个 seq 对应一次提交。',
                       action: onRetryDetail == null
@@ -502,21 +538,17 @@ class _DetailPanel extends StatelessWidget {
             ),
             const Divider(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Row(
-                children: [
-                  _TabButton(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: MacSegmentedControl<int>(
+                value: tab,
+                items: [
+                  MacSegmentedItem(
+                    value: 0,
                     label: '变更 (${detail!.ops.length})',
-                    selected: tab == 0,
-                    onTap: () => onTab(0),
                   ),
-                  const SizedBox(width: 6),
-                  _TabButton(
-                    label: '文件树',
-                    selected: tab == 1,
-                    onTap: () => onTab(1),
-                  ),
+                  const MacSegmentedItem(value: 1, label: '文件树'),
                 ],
+                onChanged: onTab,
               ),
             ),
             const SizedBox(height: 6),
@@ -532,44 +564,6 @@ class _DetailPanel extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _TabButton extends StatelessWidget {
-  const _TabButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(7),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.surfaceRaised : Colors.transparent,
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(
-            color: selected ? AppColors.border : Colors.transparent,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? AppColors.text : AppColors.faint,
-          ),
-        ),
       ),
     );
   }
@@ -643,12 +637,12 @@ class _OpsList extends StatelessWidget {
   }
 
   IconData _icon(CommitOp op) => switch (op.type) {
-    'add' => Icons.add_circle_outline_rounded,
-    'delete' => Icons.remove_circle_outline_rounded,
-    'mkdir' => Icons.create_new_folder_outlined,
-    'rmdir' => Icons.folder_delete_outlined,
-    'link' => Icons.link_rounded,
-    _ => Icons.edit_outlined,
+    'add' => CupertinoIcons.plus_circle,
+    'delete' => CupertinoIcons.minus_circle,
+    'mkdir' => CupertinoIcons.folder_badge_plus,
+    'rmdir' => CupertinoIcons.folder_badge_minus,
+    'link' => CupertinoIcons.link,
+    _ => CupertinoIcons.pencil,
   };
 
   Color _color(CommitOp op) => switch (op.type) {
@@ -685,17 +679,11 @@ class _TreeContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Center(
-        child: SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-      );
+      return const Center(child: MacSpinner(size: 18));
     }
     if (error != null) {
       return EmptyState(
-        icon: Icons.folder_off_outlined,
+        icon: CupertinoIcons.folder_badge_minus,
         title: '读取文件树失败',
         message: error!,
         action: OutlinedButton(onPressed: onRetry, child: const Text('重试')),

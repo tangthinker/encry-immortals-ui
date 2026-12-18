@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
@@ -10,6 +11,7 @@ import '../../core/progress.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/log_panel.dart';
+import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
 
@@ -282,7 +284,7 @@ class _BackupPageState extends State<BackupPage> {
     final sourceMissing = profile != null && !profile.sourceExists;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(32, 28, 32, 48),
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 44),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 960),
@@ -298,7 +300,7 @@ class _BackupPageState extends State<BackupPage> {
                   dense: true,
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
               SectionCard(
                 title: '备份参数',
                 subtitle: '源根目录已固定；只允许备份这个目录',
@@ -317,7 +319,7 @@ class _BackupPageState extends State<BackupPage> {
                             : () => controller.platform.revealPath(
                                 profile.sourceRoot,
                               ),
-                        icon: const Icon(Icons.folder_open_rounded, size: 16),
+                        icon: const Icon(CupertinoIcons.folder_open, size: 15),
                         tooltip: '在文件管理器中打开',
                       ),
                     ),
@@ -333,7 +335,7 @@ class _BackupPageState extends State<BackupPage> {
                             : () => controller.platform.revealPath(
                                 profile.targetDir,
                               ),
-                        icon: const Icon(Icons.folder_open_rounded, size: 16),
+                        icon: const Icon(CupertinoIcons.folder_open, size: 15),
                         tooltip: '在文件管理器中打开',
                       ),
                     ),
@@ -353,7 +355,7 @@ class _BackupPageState extends State<BackupPage> {
                       NoticeBanner(
                         message: '源目录不可访问。请确认磁盘/网络位置已挂载，或重新创建 profile。',
                         color: AppColors.danger,
-                        icon: Icons.folder_off_outlined,
+                        icon: CupertinoIcons.folder_badge_minus,
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -363,7 +365,7 @@ class _BackupPageState extends State<BackupPage> {
                           onPressed: busy || sourceMissing
                               ? null
                               : () => _start(dryRun: true),
-                          icon: const Icon(Icons.preview_outlined, size: 16),
+                          icon: const Icon(CupertinoIcons.eye, size: 14.5),
                           label: const Text('预演'),
                         ),
                         const SizedBox(width: 10),
@@ -372,17 +374,13 @@ class _BackupPageState extends State<BackupPage> {
                               ? null
                               : () => _start(dryRun: false),
                           icon: busy
-                              ? SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppColors.onAccent,
-                                  ),
+                              ? MacSpinner(
+                                  size: 14,
+                                  color: AppColors.onAccent,
                                 )
                               : const Icon(
-                                  Icons.cloud_upload_outlined,
-                                  size: 17,
+                                  CupertinoIcons.cloud_upload,
+                                  size: 15,
                                 ),
                           label: Text(busy ? '运行中…' : '开始备份'),
                         ),
@@ -437,7 +435,7 @@ class _BackupPageState extends State<BackupPage> {
                         title: _exitCode?.label,
                         message: _error!,
                         color: AppColors.danger,
-                        icon: Icons.error_outline_rounded,
+                        icon: CupertinoIcons.exclamationmark_circle,
                       ),
                       const SizedBox(height: 12),
                       Wrap(
@@ -446,18 +444,15 @@ class _BackupPageState extends State<BackupPage> {
                         children: [
                           OutlinedButton.icon(
                             onPressed: _checkingLock ? null : _checkLocks,
-                            icon: const Icon(
-                              Icons.lock_outline_rounded,
-                              size: 16,
-                            ),
+                            icon: const Icon(CupertinoIcons.lock, size: 14.5),
                             label: Text(_checkingLock ? '检查中…' : '检查锁'),
                           ),
                           if (_lockInfo?.locked == true)
                             FilledButton.icon(
                               onPressed: busy ? null : _retryWithBreakLock,
                               icon: const Icon(
-                                Icons.lock_open_rounded,
-                                size: 16,
+                                CupertinoIcons.lock_open,
+                                size: 14.5,
                               ),
                               label: const Text('使用 --break-lock 重试'),
                             ),
@@ -574,7 +569,7 @@ class _ProgressCard extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
                 onPressed: stopRequested ? null : onStop,
-                icon: const Icon(Icons.stop_circle_outlined, size: 16),
+                icon: const Icon(CupertinoIcons.stop_circle, size: 14.5),
                 label: Text(stopRequested ? '本次完成后停止…' : '停止持续备份'),
               ),
             ),
@@ -692,8 +687,8 @@ class BackupResultCard extends StatelessWidget {
               message: _continuousMessage,
               color: warning ? AppColors.amber : AppColors.success,
               icon: warning
-                  ? Icons.pause_circle_outline_rounded
-                  : Icons.check_circle_outline_rounded,
+                  ? CupertinoIcons.pause_circle
+                  : CupertinoIcons.checkmark_circle,
             ),
             const SizedBox(height: 12),
           ],
@@ -729,7 +724,7 @@ class BackupResultCard extends StatelessWidget {
               title: '本次达到 session_max_mib 上限',
               message: '本次只提交了部分改动，剩余文件需要继续备份。',
               color: AppColors.amber,
-              icon: Icons.warning_amber_rounded,
+              icon: CupertinoIcons.exclamationmark_triangle_fill,
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -738,13 +733,16 @@ class BackupResultCard extends StatelessWidget {
               children: [
                 OutlinedButton.icon(
                   onPressed: onContinue,
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  icon: const Icon(CupertinoIcons.arrow_clockwise, size: 14.5),
                   label: const Text('继续备份'),
                 ),
                 if (!dryRun)
                   FilledButton.icon(
                     onPressed: onContinuous,
-                    icon: const Icon(Icons.loop_rounded, size: 17),
+                    icon: const Icon(
+                      CupertinoIcons.arrow_2_circlepath,
+                      size: 15,
+                    ),
                     label: const Text('持续备份到所有数据备份完毕'),
                   ),
               ],

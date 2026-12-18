@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
@@ -6,6 +7,7 @@ import '../../core/core_models.dart';
 import '../../core/core_result.dart';
 import '../format.dart';
 import '../theme.dart';
+import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
 
@@ -118,10 +120,10 @@ class _VerifyPageState extends State<VerifyPage> {
   Widget build(BuildContext context) {
     final busy = _runningVerify || _runningDoctor || widget.controller.queue.isBusy;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(32, 28, 32, 48),
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 44),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1040),
+          constraints: const BoxConstraints(maxWidth: 1020),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -134,7 +136,7 @@ class _VerifyPageState extends State<VerifyPage> {
                   dense: true,
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 900;
@@ -157,7 +159,7 @@ class _VerifyPageState extends State<VerifyPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: verify),
-                        const SizedBox(width: 18),
+                        const SizedBox(width: 16),
                         Expanded(child: doctor),
                       ],
                     );
@@ -173,7 +175,7 @@ class _VerifyPageState extends State<VerifyPage> {
                   title: _verifyExit?.label ?? '校验未通过',
                   message: _verifyError!,
                   color: AppColors.danger,
-                  icon: Icons.error_outline_rounded,
+                  icon: CupertinoIcons.exclamationmark_circle,
                 ),
               ],
               if (_verify != null) ...[
@@ -186,7 +188,7 @@ class _VerifyPageState extends State<VerifyPage> {
                   title: _doctorExit?.label ?? 'doctor 未通过',
                   message: _doctorError!,
                   color: AppColors.danger,
-                  icon: Icons.error_outline_rounded,
+                  icon: CupertinoIcons.exclamationmark_circle,
                 ),
               ],
               if (_checks.isNotEmpty) ...[
@@ -235,7 +237,7 @@ class _VerifyCard extends StatelessWidget {
               helperText: '0 表示不抽样；deep 会全量解密，最慢',
             ),
           ),
-          SwitchListTile(
+          SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: deep,
             onChanged: busy ? null : onDeep,
@@ -252,15 +254,8 @@ class _VerifyCard extends StatelessWidget {
           FilledButton.icon(
             onPressed: busy ? null : onRun,
             icon: running
-                ?  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.onAccent,
-                    ),
-                  )
-                : const Icon(Icons.play_arrow_rounded, size: 18),
+                ? MacSpinner(size: 14, color: AppColors.onAccent)
+                : const Icon(CupertinoIcons.play_arrow_solid, size: 14),
             label: Text(running ? '校验中…' : '开始校验'),
           ),
         ],
@@ -309,12 +304,8 @@ class _DoctorCard extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: busy ? null : onRun,
             icon: running
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.health_and_safety_outlined, size: 17),
+                ? const MacSpinner(size: 14)
+                : const Icon(CupertinoIcons.checkmark_shield, size: 14.5),
             label: Text(running ? '自检中…' : '运行 doctor --chain'),
           ),
         ],

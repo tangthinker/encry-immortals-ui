@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
@@ -8,6 +9,7 @@ import '../../core/profile.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/app_mark.dart';
+import '../widgets/mac_controls.dart';
 import '../widgets/section_card.dart';
 import '../widgets/workspace_switcher.dart';
 
@@ -97,53 +99,62 @@ class _UnlockScreenState extends State<UnlockScreen> {
     final profile = controller.profile;
 
     return Scaffold(
-      body: ListenableBuilder(
-        listenable: Listenable.merge([controller, controller.queue]),
-        builder: (context, _) {
-          final busy =
-              _submitting || controller.unlocking || controller.queue.isBusy;
-          return Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 40),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1040),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final wide = constraints.maxWidth >= 840;
-                    final info = _LibraryInfo(
-                      controller: controller,
-                      profile: profile,
-                    );
-                    final form = _UnlockForm(
-                      controller: controller,
-                      password: _password,
-                      focus: _focus,
-                      obscure: _obscure,
-                      busy: busy,
-                      onToggleObscure: () =>
-                          setState(() => _obscure = !_obscure),
-                      onSubmit: _unlock,
-                      onReset: _reset,
-                    );
-                    if (wide) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 11, child: info),
-                          const SizedBox(width: 20),
-                          Expanded(flex: 9, child: form),
-                        ],
-                      );
-                    }
-                    return Column(
-                      children: [info, const SizedBox(height: 20), form],
-                    );
-                  },
-                ),
-              ),
+      body: Column(
+        children: [
+          const MacTitlebarSpacer(),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([controller, controller.queue]),
+              builder: (context, _) {
+                final busy =
+                    _submitting ||
+                    controller.unlocking ||
+                    controller.queue.isBusy;
+                return Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(36, 12, 36, 36),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1020),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final wide = constraints.maxWidth >= 840;
+                          final info = _LibraryInfo(
+                            controller: controller,
+                            profile: profile,
+                          );
+                          final form = _UnlockForm(
+                            controller: controller,
+                            password: _password,
+                            focus: _focus,
+                            obscure: _obscure,
+                            busy: busy,
+                            onToggleObscure: () =>
+                                setState(() => _obscure = !_obscure),
+                            onSubmit: _unlock,
+                            onReset: _reset,
+                          );
+                          if (wide) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(flex: 11, child: info),
+                                const SizedBox(width: 18),
+                                Expanded(flex: 9, child: form),
+                              ],
+                            );
+                          }
+                          return Column(
+                            children: [info, const SizedBox(height: 18), form],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
@@ -162,11 +173,20 @@ class _LibraryInfo extends StatelessWidget {
     final sourceRoot = profile?.sourceRoot ?? '—';
     final targetExists = targetDir != '—' && Directory(targetDir).existsSync();
     return Container(
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.all(26),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderSoft, width: 0.6),
+        boxShadow: AppColors.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: AppColors.controlShadow,
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -262,7 +282,7 @@ class _LibraryInfo extends StatelessWidget {
                   'TargetDir 中存在 .eimmortal.lock，上次写入可能被中断。'
                   '进入应用后可在设置中诊断，不要直接删除。',
               color: AppColors.amber,
-              icon: Icons.lock_outline_rounded,
+              icon: CupertinoIcons.lock,
             ),
           ],
           if (status != null && status.warnings.isNotEmpty) ...[
@@ -356,11 +376,20 @@ class _UnlockForm extends StatelessWidget {
         : controller.scheduleStateFor(runningId);
     final hasBackground = unlockedCount > 0 || controller.scheduledBackupRunning;
     return Container(
-      padding: const EdgeInsets.all(30),
+      padding: const EdgeInsets.all(26),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderSoft, width: 0.6),
+        boxShadow: AppColors.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: AppColors.controlShadow,
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -368,17 +397,17 @@ class _UnlockForm extends StatelessWidget {
           Text(
             '解锁',
             style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
               color: AppColors.text,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             '使用主密码解锁控制平面，密码不会保存。',
-            style: TextStyle(fontSize: 12.5, color: AppColors.faint),
+            style: TextStyle(fontSize: 12, color: AppColors.faint),
           ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 24),
           TextField(
             controller: password,
             focusNode: focus,
@@ -392,10 +421,8 @@ class _UnlockForm extends StatelessWidget {
               suffixIcon: IconButton(
                 onPressed: onToggleObscure,
                 icon: Icon(
-                  obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  size: 18,
+                  obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+                  size: 16,
                   color: AppColors.faint,
                 ),
                 tooltip: obscure ? '显示密码' : '隐藏密码',
@@ -408,21 +435,14 @@ class _UnlockForm extends StatelessWidget {
               title: '解锁失败',
               message: error,
               color: AppColors.danger,
-              icon: Icons.lock_outline_rounded,
+              icon: CupertinoIcons.lock,
             ),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           FilledButton(
             onPressed: busy ? null : onSubmit,
             child: busy
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.onAccent,
-                    ),
-                  )
+                ? MacSpinner(size: 15, color: AppColors.onAccent)
                 : const Text('解锁'),
           ),
           const SizedBox(height: 10),
@@ -432,7 +452,7 @@ class _UnlockForm extends StatelessWidget {
                 onPressed: busy
                     ? null
                     : () => showWorkspaceSwitcher(context, controller),
-                icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+                icon: const Icon(CupertinoIcons.arrow_2_circlepath, size: 14),
                 label: const Text('切换工作区'),
               ),
               const Spacer(),
@@ -440,7 +460,7 @@ class _UnlockForm extends StatelessWidget {
                 onPressed: busy ? null : onReset,
                 child: Text(
                   '忘记密码或重置当前工作区',
-                  style: TextStyle(color: AppColors.faint, fontSize: 12),
+                  style: TextStyle(color: AppColors.faint, fontSize: 11.5),
                 ),
               ),
             ],
@@ -455,7 +475,7 @@ class _UnlockForm extends StatelessWidget {
                   ? '当前共有 $unlockedCount 个工作区处于内存解锁状态，队列空闲后可切换或解锁当前工作区。'
                   : '这些工作区会继续按计划执行定时备份；退出应用或点击「锁定全部」可清除内存中的所有主密码。',
               color: AppColors.blue,
-              icon: Icons.schedule_rounded,
+              icon: CupertinoIcons.timer,
               action: unlockedCount > 0
                   ? TextButton(
                       onPressed: busy ? null : () => controller.lockAll(),
@@ -469,8 +489,8 @@ class _UnlockForm extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.lock_outline_rounded,
-                size: 14,
+                CupertinoIcons.lock,
+                size: 13.5,
                 color: AppColors.faint,
               ),
               const SizedBox(width: 6),

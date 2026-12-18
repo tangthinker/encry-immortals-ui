@@ -8,6 +8,10 @@ class MainFlutterWindow: NSWindow {
     self.title = "Encry Immortals"
     self.setContentSize(NSSize(width: 1220, height: 820))
     self.minSize = NSSize(width: 960, height: 640)
+    self.titleVisibility = .hidden
+    self.titlebarAppearsTransparent = true
+    self.styleMask.insert(.fullSizeContentView)
+    self.isMovableByWindowBackground = false
     self.center()
 
     RegisterGeneratedPlugins(registry: flutterViewController)

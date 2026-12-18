@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -21,23 +22,23 @@ class StatusPill extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: dense ? 8 : 10,
-        vertical: dense ? 3 : 5,
+        vertical: dense ? 3 : 4.5,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        color: color.withValues(alpha: 0.11),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.24), width: 0.6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: dense ? 11 : 13, color: color),
+            Icon(icon, size: dense ? 11 : 12.5, color: color),
             const SizedBox(width: 5),
           ] else ...[
             Container(
-              width: dense ? 5 : 6,
-              height: dense ? 5 : 6,
+              width: dense ? 5 : 5.5,
+              height: dense ? 5 : 5.5,
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
             const SizedBox(width: 6),
@@ -46,7 +47,7 @@ class StatusPill extends StatelessWidget {
             label,
             style: TextStyle(
               color: color,
-              fontSize: dense ? 11 : 12,
+              fontSize: dense ? 11 : 11.5,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.1,
             ),
@@ -63,7 +64,7 @@ class SectionCard extends StatelessWidget {
     this.title,
     this.subtitle,
     this.trailing,
-    this.padding = const EdgeInsets.all(22),
+    this.padding = const EdgeInsets.all(18),
     this.accent,
     super.key,
   });
@@ -77,12 +78,25 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = accent?.withValues(alpha: 0.32) ?? AppColors.borderSoft;
+    final borderColor =
+        accent?.withValues(alpha: 0.35) ?? AppColors.borderSoft;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: borderColor,
+          width: accent != null ? 0.9 : 0.6,
+        ),
+        boxShadow: AppColors.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: AppColors.controlShadow,
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,12 +105,12 @@ class SectionCard extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 padding.left,
-                padding.top,
+                padding.top - 2,
                 padding.right,
-                subtitle == null ? 12 : 6,
+                subtitle == null ? 11 : 8,
               ),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: Column(
@@ -104,12 +118,11 @@ class SectionCard extends StatelessWidget {
                       children: [
                         Text(
                           title!,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontSize: 14.5,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontSize: 13.5),
                         ),
                         if (subtitle != null) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
                             subtitle!,
                             style: Theme.of(context).textTheme.bodySmall,
@@ -135,7 +148,7 @@ class SectionCard extends StatelessWidget {
                 ? padding
                 : EdgeInsets.fromLTRB(
                     padding.left,
-                    padding.top,
+                    padding.top - 2,
                     padding.right,
                     padding.bottom,
                   ),
@@ -186,7 +199,7 @@ class InfoRow extends StatelessWidget {
           );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -194,7 +207,7 @@ class InfoRow extends StatelessWidget {
             width: 118,
             child: Text(
               label,
-              style:  TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: AppColors.faint,
                 height: 1.5,
@@ -208,7 +221,7 @@ class InfoRow extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               copiedHint!,
-              style:  TextStyle(fontSize: 11, color: AppColors.faint),
+              style: TextStyle(fontSize: 11, color: AppColors.faint),
             ),
           ],
         ],
@@ -236,18 +249,18 @@ class KeyValueChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.surfaceRaised,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.borderSoft),
+        borderRadius: BorderRadius.circular(6.5),
+        border: Border.all(color: AppColors.borderSoft, width: 0.6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style:  TextStyle(fontSize: 11, color: AppColors.faint),
+            style: TextStyle(fontSize: 11, color: AppColors.faint),
           ),
           const SizedBox(width: 8),
           Text(
@@ -264,13 +277,12 @@ class KeyValueChip extends StatelessWidget {
   }
 }
 
-
 class NoticeBanner extends StatelessWidget {
   const NoticeBanner({
     required this.message,
     this.title,
     this.color,
-    this.icon = Icons.info_outline_rounded,
+    this.icon = CupertinoIcons.info,
     this.action,
     super.key,
   });
@@ -285,16 +297,22 @@ class NoticeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveColor = color ?? AppColors.amber;
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       decoration: BoxDecoration(
-        color: effectiveColor.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: effectiveColor.withValues(alpha: 0.25)),
+        color: effectiveColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: effectiveColor.withValues(alpha: 0.24),
+          width: 0.6,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 17, color: effectiveColor),
+          Padding(
+            padding: const EdgeInsets.only(top: 1.5),
+            child: Icon(icon, size: 15.5, color: effectiveColor),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -309,13 +327,13 @@ class NoticeBanner extends StatelessWidget {
                       color: effectiveColor,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                 ],
                 Text(
                   message,
-                  style:  TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    height: 1.55,
+                    height: 1.5,
                     color: AppColors.muted,
                   ),
                 ),
@@ -333,7 +351,7 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.title,
     required this.message,
-    this.icon = Icons.inbox_outlined,
+    this.icon = CupertinoIcons.tray,
     this.action,
     super.key,
   });

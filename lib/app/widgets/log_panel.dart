@@ -64,8 +64,8 @@ class _LogPanelState extends State<LogPanel> {
       height: widget.height,
       decoration: BoxDecoration(
         color: AppColors.logBackground,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderSoft),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.borderSoft, width: 0.6),
       ),
       child: widget.lines.isEmpty
           ? Center(

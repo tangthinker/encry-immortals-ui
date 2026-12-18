@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/backup_schedule.dart';
@@ -7,6 +8,7 @@ import '../format.dart';
 import '../theme.dart';
 import '../widgets/backup_schedule_card.dart';
 import '../widgets/log_panel.dart';
+import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
 
@@ -169,10 +171,10 @@ class _SchedulePageState extends State<SchedulePage> {
             : AppColors.amber;
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(32, 28, 32, 48),
+          padding: const EdgeInsets.fromLTRB(28, 22, 28, 44),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1040),
+              constraints: const BoxConstraints(maxWidth: 1020),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -186,7 +188,7 @@ class _SchedulePageState extends State<SchedulePage> {
                       dense: true,
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 18),
                   WorkspaceScheduleOverviewCard(
                     controller: controller,
                     states: states,
@@ -203,7 +205,7 @@ class _SchedulePageState extends State<SchedulePage> {
                         title: '工作区配置异常',
                         message: selectedState.loadError!,
                         color: AppColors.danger,
-                        icon: Icons.error_outline_rounded,
+                        icon: CupertinoIcons.exclamationmark_circle,
                       ),
                     ],
                     if (selectedState.storageError != null) ...[
@@ -212,11 +214,11 @@ class _SchedulePageState extends State<SchedulePage> {
                         title: '执行记录异常',
                         message: selectedState.storageError!,
                         color: AppColors.danger,
-                        icon: Icons.error_outline_rounded,
+                        icon: CupertinoIcons.exclamationmark_circle,
                       ),
                     ],
                     if (!selectedState.isCorrupt) ...[
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
                       BackupScheduleCard(
                         key: ValueKey(
                           'schedule-card-${selectedState.workspaceId}',
@@ -229,7 +231,7 @@ class _SchedulePageState extends State<SchedulePage> {
                             : '执行计划',
                         subtitle: '保存后立即生效；工作区已解锁且应用运行时自动执行',
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final runsCard = ScheduleRunsCard(
@@ -309,7 +311,7 @@ class WorkspaceScheduleOverviewCard extends StatelessWidget {
       trailing: unlockedCount > 1
           ? OutlinedButton.icon(
               onPressed: busy ? null : onLockAll,
-              icon: const Icon(Icons.lock_outline_rounded, size: 15),
+              icon: const Icon(CupertinoIcons.lock, size: 14),
               label: const Text('锁定全部'),
             )
           : null,
@@ -321,7 +323,7 @@ class WorkspaceScheduleOverviewCard extends StatelessWidget {
               title: '有 $overdueLockedCount 个工作区已到点但处于锁定状态',
               message: '在下方列表点击对应工作区的「解锁」即可就地解锁并立即排队补跑，无需切换当前工作区。',
               color: AppColors.amber,
-              icon: Icons.warning_amber_rounded,
+              icon: CupertinoIcons.exclamationmark_triangle_fill,
             ),
             const SizedBox(height: 12),
           ] else if (enabledCount > armedCount) ...[
@@ -329,7 +331,7 @@ class WorkspaceScheduleOverviewCard extends StatelessWidget {
               title: '有 ${enabledCount - armedCount} 个已启用定时备份的工作区处于锁定状态',
               message: '主密码只留在内存中；只有处于「已解锁」状态的工作区才会按计划执行后台定时备份。',
               color: AppColors.amber,
-              icon: Icons.info_outline_rounded,
+              icon: CupertinoIcons.info,
             ),
             const SizedBox(height: 12),
           ],
@@ -337,7 +339,7 @@ class WorkspaceScheduleOverviewCard extends StatelessWidget {
             const EmptyState(
               title: '还没有工作区',
               message: '先新建或导入工作区，再配置定时备份计划。',
-              icon: Icons.folder_off_outlined,
+              icon: CupertinoIcons.folder,
             )
           else
             for (var index = 0; index < states.length; index++) ...[
@@ -404,38 +406,36 @@ class _WorkspaceScheduleTile extends StatelessWidget {
           '$overdueSuffix$errorSuffix';
     }
 
-    return Material(
-      color: selected
-          ? AppColors.accent.withValues(alpha: 0.07)
-          : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        hoverColor: AppColors.surfaceRaised,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? AppColors.accent.withValues(alpha: 0.35)
-                  : AppColors.borderSoft,
-            ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.accent.withValues(alpha: 0.08)
+              : AppColors.surfaceRaised.withValues(
+                  alpha: AppColors.isDark ? 0.3 : 0.45,
+                ),
+          borderRadius: BorderRadius.circular(8.5),
+          border: Border.all(
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.38)
+                : AppColors.borderSoft,
+            width: selected ? 1.0 : 0.6,
           ),
-          child: Row(
-            children: [
-              Icon(
-                state.isUnlocked
-                    ? Icons.lock_open_rounded
-                    : Icons.lock_outline_rounded,
-                size: 17,
-                color: state.isCorrupt
-                    ? AppColors.danger
-                    : state.isUnlocked
-                    ? AppColors.success
-                    : AppColors.faint,
-              ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              state.isUnlocked ? CupertinoIcons.lock_open : CupertinoIcons.lock,
+              size: 15.5,
+              color: state.isCorrupt
+                  ? AppColors.danger
+                  : state.isUnlocked
+                  ? AppColors.success
+                  : AppColors.faint,
+            ),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
@@ -459,14 +459,14 @@ class _WorkspaceScheduleTile extends StatelessWidget {
                         ),
                         if (state.isActive) ...[
                           const SizedBox(width: 6),
-                          Container(
+                  Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
                               vertical: 1.5,
                             ),
                             decoration: BoxDecoration(
                               color: AppColors.accent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(99),
+                              borderRadius: BorderRadius.circular(5),
                             ),
                             child: Text(
                               '当前',
@@ -515,8 +515,7 @@ class _WorkspaceScheduleTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -630,9 +629,9 @@ class _WorkspaceUnlockDialogState extends State<_WorkspaceUnlockDialog> {
                       : () => setState(() => _obscure = !_obscure),
                   icon: Icon(
                     _obscure
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    size: 18,
+                        ? CupertinoIcons.eye
+                        : CupertinoIcons.eye_slash,
+                    size: 16,
                     color: AppColors.faint,
                   ),
                   tooltip: _obscure ? '显示密码' : '隐藏密码',
@@ -645,7 +644,7 @@ class _WorkspaceUnlockDialogState extends State<_WorkspaceUnlockDialog> {
                 title: '解锁失败',
                 message: _error!,
                 color: AppColors.danger,
-                icon: Icons.lock_outline_rounded,
+                icon: CupertinoIcons.lock,
               ),
             ],
           ],
@@ -659,14 +658,7 @@ class _WorkspaceUnlockDialogState extends State<_WorkspaceUnlockDialog> {
         FilledButton(
           onPressed: _submitting ? null : _submit,
           child: _submitting
-              ? SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.onAccent,
-                  ),
-                )
+              ? MacSpinner(size: 15, color: AppColors.onAccent)
               : const Text('解锁并启用定时'),
         ),
       ],
@@ -707,11 +699,7 @@ class ScheduleRunsCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
-                  const SizedBox(
-                    width: 13,
-                    height: 13,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  const MacSpinner(size: 13),
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
@@ -723,12 +711,12 @@ class ScheduleRunsCard extends StatelessWidget {
               ),
             ),
           if (runs.isEmpty && !running)
-            EmptyState(
+            const EmptyState(
               title: '还没有定时备份记录',
               message:
                   '计划到点并触发后，这里会保留最近 10 次执行结果和日志。'
                   '应用未运行或处于锁定时不会执行。',
-              icon: Icons.history_toggle_off_rounded,
+              icon: CupertinoIcons.clock,
             )
           else
             for (var index = 0; index < runs.length; index++) ...[
@@ -759,76 +747,75 @@ class _RunTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = run.isSuccess ? AppColors.success : AppColors.danger;
-    return Material(
-      color: selected
-          ? AppColors.accent.withValues(alpha: 0.08)
-          : Colors.transparent,
-      borderRadius: BorderRadius.circular(9),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
-        hoverColor: AppColors.surfaceRaised,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(
-              color: selected
-                  ? AppColors.accent.withValues(alpha: 0.3)
-                  : AppColors.borderSoft,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.accent.withValues(alpha: 0.08)
+              : AppColors.surfaceRaised.withValues(
+                  alpha: AppColors.isDark ? 0.3 : 0.45,
+                ),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.35)
+                : AppColors.borderSoft,
+            width: selected ? 1.0 : 0.6,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              run.isSuccess
+                  ? CupertinoIcons.checkmark_circle
+                  : CupertinoIcons.exclamationmark_circle,
+              size: 15,
+              color: color,
             ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                run.isSuccess
-                    ? Icons.check_circle_outline_rounded
-                    : Icons.error_outline_rounded,
-                size: 16,
-                color: color,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      formatScheduleDateTime(run.startedAt),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Menlo',
-                        fontSize: 11,
-                        color: AppColors.text,
-                      ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    formatScheduleDateTime(run.startedAt),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Menlo',
+                      fontSize: 11,
+                      color: AppColors.text,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      run.message,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: AppColors.muted),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    run.message,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: AppColors.muted),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Text(
-                formatDuration(run.duration),
-                style: TextStyle(
-                  fontFamily: 'Menlo',
-                  fontSize: 10,
-                  color: AppColors.faint,
-                ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              formatDuration(run.duration),
+              style: TextStyle(
+                fontFamily: 'Menlo',
+                fontSize: 10,
+                color: AppColors.faint,
               ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 16,
-                color: selected ? AppColors.accent : AppColors.faint,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              CupertinoIcons.chevron_right,
+              size: 13.5,
+              color: selected ? AppColors.accent : AppColors.faint,
+            ),
+          ],
         ),
       ),
     );
@@ -875,7 +862,7 @@ class ScheduleRunLogCard extends StatelessWidget {
               title: '失败原因',
               message: run.detail!,
               color: AppColors.danger,
-              icon: Icons.error_outline_rounded,
+              icon: CupertinoIcons.exclamationmark_circle,
             ),
           ],
           const SizedBox(height: 12),

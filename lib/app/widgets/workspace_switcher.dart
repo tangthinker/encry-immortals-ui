@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
@@ -118,7 +119,7 @@ class _WorkspaceDialog extends StatelessWidget {
                             setupMode: WorkspaceSetupMode.create,
                           ),
                         ),
-                  icon: const Icon(Icons.add_rounded, size: 16),
+                  icon: const Icon(CupertinoIcons.plus, size: 14.5),
                   label: const Text('新建工作区'),
                 ),
                 OutlinedButton.icon(
@@ -130,7 +131,7 @@ class _WorkspaceDialog extends StatelessWidget {
                             setupMode: WorkspaceSetupMode.import,
                           ),
                         ),
-                  icon: const Icon(Icons.file_download_outlined, size: 16),
+                  icon: const Icon(CupertinoIcons.arrow_down_doc, size: 14.5),
                   label: const Text('导入已有工作区'),
                 ),
               ],
@@ -148,7 +149,7 @@ class _WorkspaceDialog extends StatelessWidget {
   }
 }
 
-class _WorkspaceTile extends StatelessWidget {
+class _WorkspaceTile extends StatefulWidget {
   const _WorkspaceTile({
     required this.workspace,
     required this.selected,
@@ -166,7 +167,19 @@ class _WorkspaceTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_WorkspaceTile> createState() => _WorkspaceTileState();
+}
+
+class _WorkspaceTileState extends State<_WorkspaceTile> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
+    final workspace = widget.workspace;
+    final selected = widget.selected;
+    final unlocked = widget.unlocked;
+    final scheduleState = widget.scheduleState;
+    final enabled = widget.enabled;
     final scheduleDesc = scheduleState?.isEnabled == true
         ? scheduleState!.schedule.description
         : null;
@@ -174,75 +187,122 @@ class _WorkspaceTile extends StatelessWidget {
       if (workspace.targetDir != null) workspace.targetDir!,
       if (scheduleDesc != null) '定时：$scheduleDesc',
     ];
-    return ListTile(
-      enabled: enabled,
-      selected: selected,
-      selectedTileColor: AppColors.accent.withValues(alpha: 0.07),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      leading: Icon(
-        selected ? Icons.folder_special_rounded : Icons.folder_outlined,
-        size: 20,
-        color: selected ? AppColors.accent : AppColors.muted,
-      ),
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              workspace.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: AppColors.text,
-              ),
-            ),
+    final clickable = enabled && !selected;
+    return MouseRegion(
+      cursor: clickable ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: clickable ? widget.onTap : null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.08)
+                : (_hovered && clickable
+                      ? AppColors.text.withValues(alpha: 0.045)
+                      : Colors.transparent),
+            borderRadius: BorderRadius.circular(8),
           ),
-          if (unlocked) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(99),
+          child: Row(
+            children: [
+              Icon(
+                selected ? CupertinoIcons.folder_fill : CupertinoIcons.folder,
+                size: 18,
+                color: selected ? AppColors.accent : AppColors.muted,
               ),
-              child: Text(
-                '已解锁',
-                style: TextStyle(fontSize: 10, color: AppColors.success),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            workspace.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: enabled
+                                  ? AppColors.text
+                                  : AppColors.faint,
+                            ),
+                          ),
+                        ),
+                        if (unlocked) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.success.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              '已解锁',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: AppColors.success,
+                              ),
+                            ),
+                          ),
+                          if (selected) const SizedBox(width: 6),
+                        ],
+                        if (selected)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.accent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              '当前',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (subtitleParts.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitleParts.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Menlo',
+                          fontSize: 10,
+                          color: AppColors.faint,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
-            if (selected) const SizedBox(width: 6),
-          ],
-          if (selected)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.accent.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(99),
+              const SizedBox(width: 10),
+              Icon(
+                selected
+                    ? CupertinoIcons.checkmark
+                    : CupertinoIcons.chevron_right,
+                size: 14,
+                color: selected ? AppColors.accent : AppColors.faint,
               ),
-              child: Text(
-                '当前',
-                style: TextStyle(fontSize: 10, color: AppColors.accent),
-              ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
-      subtitle: subtitleParts.isEmpty
-          ? null
-          : Text(
-              subtitleParts.join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Menlo',
-                fontSize: 10,
-                color: AppColors.faint,
-              ),
-            ),
-      trailing: selected
-          ? const Icon(Icons.check_rounded, size: 17)
-          : const Icon(Icons.chevron_right_rounded, size: 17),
-      onTap: enabled && !selected ? onTap : null,
     );
   }
 }

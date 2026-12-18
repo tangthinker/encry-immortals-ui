@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -7,6 +8,7 @@ import '../../core/profile.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/chain_seal.dart';
+import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
 
@@ -111,10 +113,10 @@ class _DashboardPageState extends State<DashboardPage> {
     final sourceMissing = profile != null && !profile.sourceExists;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(32, 28, 32, 48),
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 44),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
+          constraints: const BoxConstraints(maxWidth: 1080),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -128,7 +130,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   children: [
                     TextButton.icon(
                       onPressed: _loading ? null : () => _load(),
-                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      icon: const Icon(
+                        CupertinoIcons.arrow_clockwise,
+                        size: 14,
+                      ),
                       label: const Text('刷新'),
                     ),
                     const SizedBox(width: 8),
@@ -150,7 +155,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
               if (targetMissing || sourceMissing) ...[
                 NoticeBanner(
                   title: '目录不可访问',
@@ -159,7 +164,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     if (targetMissing) 'TargetDir 不存在：${profile.targetDir}',
                   ].join('\n'),
                   color: AppColors.danger,
-                  icon: Icons.folder_off_outlined,
+                  icon: CupertinoIcons.folder_badge_minus,
                 ),
                 const SizedBox(height: 16),
               ],
@@ -168,7 +173,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   title: '读取状态失败',
                   message: _error!,
                   color: AppColors.danger,
-                  icon: Icons.error_outline_rounded,
+                  icon: CupertinoIcons.exclamationmark_circle,
                   action: TextButton(
                     onPressed: _loading ? null : () => _load(),
                     child: const Text('重试'),
@@ -180,7 +185,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 const _LoadingCard()
               else if (status != null) ...[
                 _MetricsGrid(status: status, latest: latest),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final wide = constraints.maxWidth >= 900;
@@ -198,7 +203,7 @@ class _DashboardPageState extends State<DashboardPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(flex: 11, child: health),
-                          const SizedBox(width: 18),
+                          const SizedBox(width: 16),
                           Expanded(flex: 10, child: latestCard),
                         ],
                       );
@@ -212,7 +217,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     );
                   },
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 _PathsCard(
                   profile: profile,
                   onBackup: () => widget.onNavigate(1),
@@ -234,18 +239,14 @@ class _LoadingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return  SectionCard(
+    return SectionCard(
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
+        padding: const EdgeInsets.symmetric(vertical: 36),
         child: Center(
           child: Column(
             children: [
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              SizedBox(height: 12),
+              const MacSpinner(size: 18),
+              const SizedBox(height: 12),
               Text(
                 '正在读取状态与历史…',
                 style: TextStyle(fontSize: 12, color: AppColors.faint),
@@ -267,7 +268,7 @@ class _EmptyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SectionCard(
       child: EmptyState(
-        icon: Icons.cloud_off_outlined,
+        icon: CupertinoIcons.cloud,
         title: '还没有可展示的状态',
         message: '检查 TargetDir 是否可访问，然后重试。',
         action: OutlinedButton(
@@ -292,28 +293,30 @@ class _MetricsGrid extends StatelessWidget {
         '最近提交',
         status.lastSeq == 0 ? '尚无' : 'seq ${status.lastSeq}',
         latest == null ? '还没有备份记录' : formatDateTime(latest!.timestamp),
-        Icons.commit_rounded,
+        CupertinoIcons.number_square,
         AppColors.accent,
       ),
       (
         '本地 packs',
         '${status.localPacks}',
         '引用 ${status.referencedPacks} · 缺失 ${status.missingPacks}',
-        Icons.inventory_2_outlined,
+        CupertinoIcons.cube_box,
         AppColors.blue,
       ),
       (
         '密文体积',
         formatBytes(status.packTotalBytes),
         '逻辑源 ${formatBytes(status.logicalSourceBytes)}',
-        Icons.storage_rounded,
+        CupertinoIcons.layers,
         AppColors.violet,
       ),
       (
         '链状态',
         status.verified ? '已验证' : '未验证',
         '锚点 ${status.anchorShort.isEmpty ? '—' : status.anchorShort}',
-        status.verified ? Icons.verified_rounded : Icons.gpp_bad_outlined,
+        status.verified
+            ? CupertinoIcons.checkmark_shield
+            : CupertinoIcons.exclamationmark_shield,
         status.verified ? AppColors.success : AppColors.amber,
       ),
     ];
@@ -363,43 +366,53 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderSoft, width: 0.6),
+        boxShadow: AppColors.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: AppColors.controlShadow,
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 15, color: color),
-              const SizedBox(width: 7),
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 6),
               Text(
                 label,
-                style:  TextStyle(fontSize: 11, color: AppColors.faint),
+                style: TextStyle(fontSize: 11, color: AppColors.faint),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style:  TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w600,
               letterSpacing: -0.4,
+              fontFeatures: const [FontFeature.tabularFigures()],
               color: AppColors.text,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
           Text(
             detail,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style:  TextStyle(fontSize: 10.5, color: AppColors.faint),
+            style: TextStyle(fontSize: 10.5, color: AppColors.faint),
           ),
         ],
       ),
@@ -455,7 +468,7 @@ class _HealthCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               onPressed: onVerify,
-              icon: const Icon(Icons.verified_outlined, size: 16),
+              icon: const Icon(CupertinoIcons.checkmark_shield, size: 14.5),
               label: const Text('运行校验'),
             ),
           ),
@@ -496,7 +509,7 @@ class _LatestCommitCard extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: onBackup,
-                  icon: const Icon(Icons.cloud_upload_outlined, size: 16),
+                  icon: const Icon(CupertinoIcons.cloud_upload, size: 14.5),
                   label: const Text('开始备份'),
                 ),
               ],
@@ -594,17 +607,20 @@ class _PathsCard extends StatelessWidget {
             children: [
               FilledButton.icon(
                 onPressed: onBackup,
-                icon: const Icon(Icons.cloud_upload_outlined, size: 16),
+                icon: const Icon(CupertinoIcons.cloud_upload, size: 14.5),
                 label: const Text('备份'),
               ),
               OutlinedButton.icon(
                 onPressed: onRestore,
-                icon: const Icon(Icons.restore_rounded, size: 16),
+                icon: const Icon(
+                  CupertinoIcons.arrow_counterclockwise,
+                  size: 14.5,
+                ),
                 label: const Text('恢复'),
               ),
               OutlinedButton.icon(
                 onPressed: onVerify,
-                icon: const Icon(Icons.verified_outlined, size: 16),
+                icon: const Icon(CupertinoIcons.checkmark_shield, size: 14.5),
                 label: const Text('校验'),
               ),
             ],

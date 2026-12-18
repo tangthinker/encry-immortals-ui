@@ -51,3 +51,16 @@ Future<void> hideAppWindow() async {
     // 单元测试或窗口插件不可用时忽略。
   }
 }
+
+Future<void> toggleAppWindowMaximize() async {
+  if (!_windowManagerReady) return;
+  try {
+    if (await windowManager.isMaximized()) {
+      await windowManager.unmaximize();
+    } else {
+      await windowManager.maximize();
+    }
+  } catch (_) {
+    // 单元测试或窗口插件不可用时忽略。
+  }
+}

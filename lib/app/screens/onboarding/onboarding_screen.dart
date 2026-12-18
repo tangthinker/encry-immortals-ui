@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -15,6 +16,7 @@ import '../../../core/vault_settings.dart';
 import '../../theme.dart';
 import '../../widgets/app_mark.dart';
 import '../../widgets/log_panel.dart';
+import '../../widgets/mac_controls.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/vault_settings_form.dart';
 
@@ -372,20 +374,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 40),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            child: switch (_mode) {
-              _Mode.choice => _buildChoice(),
-              _Mode.create => _buildForm(isJoin: false),
-              _Mode.join => _buildForm(isJoin: true),
-              _Mode.createSuccess => _buildCreateSuccess(),
-              _Mode.joinSuccess => _buildJoinSuccess(),
-            },
+      body: Column(
+        children: [
+          const MacTitlebarSpacer(),
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(36, 12, 36, 36),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 980),
+                  child: switch (_mode) {
+                    _Mode.choice => _buildChoice(),
+                    _Mode.create => _buildForm(isJoin: false),
+                    _Mode.join => _buildForm(isJoin: true),
+                    _Mode.createSuccess => _buildCreateSuccess(),
+                    _Mode.joinSuccess => _buildJoinSuccess(),
+                  },
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -445,7 +454,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 760;
             final create = _ChoiceCard(
-              icon: Icons.add_circle_outline_rounded,
+              icon: CupertinoIcons.plus_circle,
               color: AppColors.accent,
               title: '新建工作区',
               description: '选择一个源目录和一个空的 TargetDir，设置主密码并生成 Armor Key。',
@@ -457,7 +466,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               onTap: _startCreate,
             );
             final join = _ChoiceCard(
-              icon: Icons.link_rounded,
+              icon: CupertinoIcons.link,
               color: AppColors.blue,
               title: '导入已有工作区',
               description: '选择已有 TargetDir，粘贴另一台机器的 Armor Key，再用主密码验证。',
@@ -488,7 +497,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               '主密码不可更改；忘记密码将无法恢复。Armor Key 只包含盐与 KDF 参数，'
               '但仍应与主密码分开保存。应用不会把你的密码写入磁盘或日志。'
               'macOS 首次读取“桌面/文稿”等受保护目录时可能要求完全磁盘访问权限。',
-          icon: Icons.shield_outlined,
+          icon: CupertinoIcons.shield,
           color: AppColors.blue,
         ),
         const SizedBox(height: 18),
@@ -528,7 +537,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
             TextButton.icon(
               onPressed: _busy ? null : _back,
-              icon: const Icon(Icons.arrow_back_rounded, size: 16),
+              icon: const Icon(CupertinoIcons.chevron_back, size: 14),
               label: Text(
                 _step == 0
                     ? widget.controller.workspaceSetupMode != null
@@ -539,15 +548,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         _StepHeader(steps: steps, current: _step),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         Container(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.borderSoft, width: 0.6),
+            boxShadow: AppColors.isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: AppColors.controlShadow,
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -562,7 +580,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   title: '无法继续',
                   message: _error!,
                   color: AppColors.danger,
-                  icon: Icons.error_outline_rounded,
+                  icon: CupertinoIcons.exclamationmark_circle,
                 ),
               ],
               if (_busy || _steps.isNotEmpty || _logs.isNotEmpty) ...[
@@ -624,7 +642,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           NoticeBanner(
             message: '加入前请确认 TargetDir 来自可信来源。应用不会在这里重新生成密钥。',
             color: AppColors.blue,
-            icon: Icons.info_outline_rounded,
+            icon: CupertinoIcons.info,
           ),
         ],
       ],
@@ -666,10 +684,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             suffixIcon: IconButton(
               onPressed: () => setState(() => _obscure = !_obscure),
               icon: Icon(
-                _obscure
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                size: 18,
+                _obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+                size: 16,
                 color: AppColors.faint,
               ),
             ),
@@ -778,7 +794,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               '开始后会在本地应用数据目录创建控制平面。失败会自动清理本地控制平面，'
               '不会删除 TargetDir 中的备份。',
           color: AppColors.amber,
-          icon: Icons.warning_amber_rounded,
+          icon: CupertinoIcons.exclamationmark_triangle_fill,
         ),
       ],
     );
@@ -804,19 +820,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ? _join
                 : _create,
             icon: _busy
-                ? SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.onAccent,
-                    ),
-                  )
+                ? MacSpinner(size: 14, color: AppColors.onAccent)
                 : Icon(
-                    isJoin
-                        ? Icons.link_rounded
-                        : Icons.add_circle_outline_rounded,
-                    size: 18,
+                    isJoin ? CupertinoIcons.link : CupertinoIcons.plus_circle,
+                    size: 15,
                   ),
             label: Text(
               _busy
@@ -872,15 +879,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               'Armor Key 是你换机器或重装后恢复数据的唯一凭据。它包含盐与 KDF 参数，'
               '请与主密码分开存放。关闭此页面后仍可在设置中再次导出，但需要主密码。',
           color: AppColors.amber,
-          icon: Icons.key_rounded,
+          icon: CupertinoIcons.lock_shield,
         ),
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.borderSoft, width: 0.6),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -908,13 +915,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   OutlinedButton.icon(
                     onPressed: () => _copy(key.armor),
-                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    icon: const Icon(CupertinoIcons.doc_on_doc, size: 14.5),
                     label: const Text('复制单行版'),
                   ),
                   const SizedBox(width: 10),
                   OutlinedButton.icon(
                     onPressed: () => _copy(key.grouped),
-                    icon: const Icon(Icons.content_copy_rounded, size: 15),
+                    icon: const Icon(
+                      CupertinoIcons.square_on_square,
+                      size: 14.5,
+                    ),
                     label: const Text('复制分组版'),
                   ),
                 ],
@@ -956,15 +966,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             FilledButton.icon(
               onPressed: _busy || !_keyConfirmed ? null : _activate,
               icon: _busy
-                  ? SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.onAccent,
-                      ),
-                    )
-                  : const Icon(Icons.arrow_forward_rounded, size: 17),
+                  ? MacSpinner(size: 14, color: AppColors.onAccent)
+                  : const Icon(CupertinoIcons.arrow_right, size: 14.5),
               label: const Text('进入应用'),
             ),
           ],
@@ -1052,15 +1055,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: FilledButton.icon(
             onPressed: _busy ? null : _activate,
             icon: _busy
-                ? SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.onAccent,
-                    ),
-                  )
-                : const Icon(Icons.arrow_forward_rounded, size: 17),
+                ? MacSpinner(size: 14, color: AppColors.onAccent)
+                : const Icon(CupertinoIcons.arrow_right, size: 14.5),
             label: const Text('进入应用'),
           ),
         ),
@@ -1076,7 +1072,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-class _ChoiceCard extends StatelessWidget {
+class _ChoiceCard extends StatefulWidget {
   const _ChoiceCard({
     required this.icon,
     required this.color,
@@ -1094,59 +1090,86 @@ class _ChoiceCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_ChoiceCard> createState() => _ChoiceCardState();
+}
+
+class _ChoiceCardState extends State<_ChoiceCard> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        hoverColor: AppColors.surfaceRaised,
-        child: Container(
-          padding: const EdgeInsets.all(24),
+    final color = widget.color;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            color: _hovered ? AppColors.surfaceRaised : AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: _hovered
+                  ? color.withValues(alpha: 0.45)
+                  : AppColors.borderSoft,
+              width: _hovered ? 1.0 : 0.6,
+            ),
+            boxShadow: AppColors.isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: AppColors.controlShadow,
+                      blurRadius: _hovered ? 10 : 5,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: color.withValues(alpha: 0.3)),
+                  color: color.withValues(alpha: 0.11),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    color: color.withValues(alpha: 0.25),
+                    width: 0.6,
+                  ),
                 ),
-                child: Icon(icon, color: color, size: 21),
+                child: Icon(widget.icon, color: color, size: 19),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               Text(
-                title,
+                widget.title,
                 style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                   color: AppColors.text,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 7),
               Text(
-                description,
+                widget.description,
                 style: TextStyle(
                   fontSize: 12.5,
-                  height: 1.6,
+                  height: 1.55,
                   color: AppColors.muted,
                 ),
               ),
               const SizedBox(height: 14),
-              for (final bullet in bullets)
+              for (final bullet in widget.bullets)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.check_rounded, size: 14, color: color),
+                      Icon(CupertinoIcons.checkmark, size: 13, color: color),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -1161,7 +1184,7 @@ class _ChoiceCard extends StatelessWidget {
                     ],
                   ),
                 ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Text(
@@ -1173,7 +1196,7 @@ class _ChoiceCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(Icons.arrow_forward_rounded, size: 15, color: color),
+                  Icon(CupertinoIcons.arrow_right, size: 13, color: color),
                 ],
               ),
             ],
@@ -1305,8 +1328,8 @@ class _PathPicker extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            value == null ? Icons.folder_outlined : Icons.folder_rounded,
-            size: 17,
+            value == null ? CupertinoIcons.folder : CupertinoIcons.folder_fill,
+            size: 15.5,
             color: value == null ? AppColors.faint : AppColors.accent,
           ),
           const SizedBox(width: 10),
@@ -1355,7 +1378,9 @@ class _PasswordChecklist extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                rule.$2 ? Icons.check_circle_rounded : Icons.circle_outlined,
+                rule.$2
+                    ? CupertinoIcons.checkmark_circle_fill
+                    : CupertinoIcons.circle,
                 size: 13,
                 color: rule.$2 ? AppColors.success : AppColors.faint,
               ),
@@ -1404,16 +1429,12 @@ class _ProgressPanel extends StatelessWidget {
           Row(
             children: [
               if (busy)
-                const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+                const MacSpinner(size: 14)
               else
                 Icon(
                   error == null
-                      ? Icons.check_circle_rounded
-                      : Icons.error_outline,
+                      ? CupertinoIcons.checkmark_circle_fill
+                      : CupertinoIcons.exclamationmark_circle,
                   size: 15,
                   color: error == null ? AppColors.success : AppColors.danger,
                 ),
@@ -1444,8 +1465,8 @@ class _ProgressPanel extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      step.ok ? Icons.check_rounded : Icons.close_rounded,
-                      size: 13,
+                      step.ok ? CupertinoIcons.checkmark : CupertinoIcons.xmark,
+                      size: 12.5,
                       color: step.ok ? AppColors.success : AppColors.danger,
                     ),
                     const SizedBox(width: 7),

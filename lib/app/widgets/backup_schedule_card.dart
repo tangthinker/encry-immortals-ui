@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/backup_schedule.dart';
@@ -340,7 +341,7 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
               title: '计划未保存',
               message: _error!,
               color: AppColors.danger,
-              icon: Icons.error_outline_rounded,
+              icon: CupertinoIcons.exclamationmark_circle,
             ),
           ],
           const SizedBox(height: 16),
@@ -391,7 +392,7 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
                   '切换工作区后该工作区仍会保持解锁并按计划自动备份。多个工作区同时到点时'
                   '按全局队列依次串行执行；锁定该工作区或退出应用会立即清除内存中的密码。',
               color: AppColors.blue,
-              icon: Icons.verified_user_outlined,
+              icon: CupertinoIcons.checkmark_shield,
             )
           else
             NoticeBanner(
@@ -400,7 +401,7 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
                   '主密码不会写入磁盘，锁定时无法自动解锁。请在上方列表中先解锁此工作区'
                   '（可同时解锁多个工作区）；到点若处于锁定状态，解锁后会补跑一次。',
               color: AppColors.amber,
-              icon: Icons.warning_amber_rounded,
+              icon: CupertinoIcons.exclamationmark_triangle_fill,
             ),
         ],
       ),

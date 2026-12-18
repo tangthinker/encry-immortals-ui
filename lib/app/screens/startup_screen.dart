@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -7,6 +8,7 @@ import '../app_controller.dart';
 import '../window_title.dart';
 import '../theme.dart';
 import '../widgets/app_mark.dart';
+import '../widgets/mac_controls.dart';
 import '../widgets/workspace_switcher.dart';
 
 class StartupScreen extends StatelessWidget {
@@ -15,24 +17,27 @@ class StartupScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppMark(size: 54),
-            SizedBox(height: 20),
-            SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+      body: Column(
+        children: [
+          const MacTitlebarSpacer(),
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AppMark(size: 52),
+                  const SizedBox(height: 18),
+                  const MacSpinner(size: 18),
+                  const SizedBox(height: 12),
+                  Text(
+                    '正在启动 Encry Immortals…',
+                    style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                  ),
+                ],
+              ),
             ),
-            SizedBox(height: 14),
-            Text(
-              '正在启动 Encry Immortals…',
-              style: TextStyle(fontSize: 12.5, color: AppColors.muted),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -112,20 +117,34 @@ class _StartupFailureScreenState extends State<StartupFailureScreen> {
     final controller = widget.controller;
     final error = controller.startupError ?? '启动失败。';
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Container(
-              padding: const EdgeInsets.all(30),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: AppColors.danger.withValues(alpha: 0.3),
-                ),
-              ),
+      body: Column(
+        children: [
+          const MacTitlebarSpacer(),
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(32, 12, 32, 32),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 660),
+                  child: Container(
+                    padding: const EdgeInsets.all(26),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.danger.withValues(alpha: 0.35),
+                        width: 0.8,
+                      ),
+                      boxShadow: AppColors.isDark
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: AppColors.controlShadow,
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                    ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -196,22 +215,21 @@ class _StartupFailureScreenState extends State<StartupFailureScreen> {
                       FilledButton.icon(
                         onPressed: _busy ? null : _retry,
                         icon: _busy
-                            ? SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.onAccent,
-                                ),
-                              )
-                            : const Icon(Icons.refresh_rounded, size: 18),
+                            ? MacSpinner(size: 14, color: AppColors.onAccent)
+                            : const Icon(
+                                CupertinoIcons.arrow_clockwise,
+                                size: 15,
+                              ),
                         label: const Text('重试'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => controller.platform.revealPath(
                           controller.paths.root,
                         ),
-                        icon: const Icon(Icons.folder_open_rounded, size: 17),
+                        icon: const Icon(
+                          CupertinoIcons.folder_open,
+                          size: 14.5,
+                        ),
                         label: const Text('打开应用数据目录'),
                       ),
                       if (controller.hasWorkspaces)
@@ -220,7 +238,10 @@ class _StartupFailureScreenState extends State<StartupFailureScreen> {
                               ? null
                               : () =>
                                     showWorkspaceSwitcher(context, controller),
-                          icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                          icon: const Icon(
+                            CupertinoIcons.arrow_2_circlepath,
+                            size: 14.5,
+                          ),
                           label: const Text('切换工作区'),
                         ),
                       TextButton(
@@ -246,6 +267,9 @@ class _StartupFailureScreenState extends State<StartupFailureScreen> {
             ),
           ),
         ),
+      ),
+    ),
+        ],
       ),
     );
   }

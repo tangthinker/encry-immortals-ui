@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
@@ -35,12 +36,14 @@ Future<void> _configureWindow(
 ) async {
   try {
     await initAppWindow();
-    const options = WindowOptions(
-      size: Size(1240, 840),
-      minimumSize: Size(1000, 680),
+    final options = WindowOptions(
+      size: const Size(1240, 840),
+      minimumSize: const Size(1000, 680),
       center: true,
       title: 'Encry Immortals',
-      titleBarStyle: TitleBarStyle.normal,
+      titleBarStyle: Platform.isMacOS
+          ? TitleBarStyle.hidden
+          : TitleBarStyle.normal,
     );
     await windowManager.waitUntilReadyToShow(options, () async {
       await windowManager.show();
