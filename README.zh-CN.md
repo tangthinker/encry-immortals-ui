@@ -55,8 +55,6 @@ Encry Immortals 选择另一条路：
 
 ## 快速预览
 
-*注：以下截图拍摄于早期版本预览；`v0.7.0` 已切换为遵循 Apple macOS Human Interface Guidelines 的透明标题栏、一体化工具栏与无水波纹桌面控件设计。*
-
 <table>
   <tr>
     <td width="50%" align="center">
@@ -81,7 +79,7 @@ Encry Immortals 选择另一条路：
   <tr>
     <td width="50%" align="center">
       <img src="docs/assets/m1-settings-schedule-light.jpg" alt="定时备份设置"><br>
-      <sub><b>定时备份</b> · 每天/每周/每月/固定间隔</sub>
+      <sub><b>定时备份</b> · 多工作区定时计划、执行历史与日志</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/m1-backup.jpg" alt="备份进度与日志"><br>

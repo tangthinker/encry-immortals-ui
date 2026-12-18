@@ -55,8 +55,6 @@ The result is a small, auditable backup console for people who want their archiv
 
 ## A quick look
 
-*Note: the preview captures below show the earlier UI layout; `v0.7.0` refreshes the desktop chrome to follow Apple macOS Human Interface Guidelines with a transparent titlebar, unified toolbar, and ripple-free native controls.*
-
 <table>
   <tr>
     <td width="50%" align="center">
@@ -81,7 +79,7 @@ The result is a small, auditable backup console for people who want their archiv
   <tr>
     <td width="50%" align="center">
       <img src="docs/assets/m1-settings-schedule-light.jpg" alt="Scheduled backups settings"><br>
-      <sub><b>Scheduled backups</b> · daily, weekly, monthly or fixed interval</sub>
+      <sub><b>Scheduled backups</b> · multi-workspace schedules, run history & logs</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/assets/m1-backup.jpg" alt="Backup progress and logs"><br>
