@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 — 2026-12-18
+
+### 界面与文档
+
+- 按 Apple macOS (HIG) 桌面设计规范重构客户端 UI：采用经过 WCAG AA 对比度校准的浅色/深色系统外观色板、全屏透明标题栏与可拖拽一体化顶部工具栏、分组 Split-View 侧边栏，并用 `MacSegmentedControl`、`MacSpinner`、`Switch.adaptive` 及 `CupertinoIcons` 替换 Android Material 控件。
+- 全面更新并优化中英文 README（[README.md](README.md) 与 [README.zh-CN.md](README.zh-CN.md)），补充系统托盘后台驻留、多工作区调度、快捷键速查与 `v0.7.0` 发布说明。
+
 ## 0.6.0 — 2026-12-18
 
 ### 功能
