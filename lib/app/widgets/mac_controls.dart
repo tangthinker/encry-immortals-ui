@@ -48,19 +48,66 @@ class MacSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoActivityIndicator(
-      radius: size / 2,
-      color: color,
+    return CupertinoActivityIndicator(radius: size / 2, color: color);
+  }
+}
+
+/// 保留平台开关的键盘和拖动操作，尺寸与桌面表单行对齐。
+class MacSwitch extends StatelessWidget {
+  const MacSwitch({required this.value, required this.onChanged, super.key});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 40,
+      child: FittedBox(
+        child: Switch.adaptive(
+          value: value,
+          activeTrackColor: AppColors.accent,
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+}
+
+class MacSwitchRow extends StatelessWidget {
+  const MacSwitchRow({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final Widget title;
+  final Widget subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        title: title,
+        subtitle: subtitle,
+        enabled: onChanged != null,
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        trailing: ExcludeFocus(
+          child: MacSwitch(value: value, onChanged: onChanged),
+        ),
+      ),
     );
   }
 }
 
 class MacSegmentedItem<T> {
-  const MacSegmentedItem({
-    required this.value,
-    required this.label,
-    this.icon,
-  });
+  const MacSegmentedItem({required this.value, required this.label, this.icon});
 
   final T value;
   final String label;
@@ -87,11 +134,10 @@ class MacSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final track = Container(
-      padding: const EdgeInsets.all(2.5),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: AppColors.surfaceRaised,
-        borderRadius: BorderRadius.circular(7.5),
-        border: Border.all(color: AppColors.borderSoft, width: 0.7),
+        borderRadius: BorderRadius.circular(9),
       ),
       child: Row(
         mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -124,7 +170,7 @@ class MacSegmentedControl<T> extends StatelessWidget {
   }
 }
 
-class _MacSegmentTile<T> extends StatefulWidget {
+class _MacSegmentTile<T> extends StatelessWidget {
   const _MacSegmentTile({
     required this.item,
     required this.selected,
@@ -138,78 +184,55 @@ class _MacSegmentTile<T> extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_MacSegmentTile<T>> createState() => _MacSegmentTileState<T>();
-}
-
-class _MacSegmentTileState<T> extends State<_MacSegmentTile<T>> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final selected = widget.selected;
-    final enabled = widget.enabled;
-    final textColor = !enabled
+    final color = !enabled
         ? AppColors.faint
         : selected
         ? AppColors.text
         : AppColors.muted;
-
     return Semantics(
-      button: true,
       selected: selected,
-      enabled: enabled,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: enabled && !selected ? widget.onTap : null,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 130),
-            curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5.5),
-            decoration: BoxDecoration(
-              color: selected
-                  ? AppColors.controlSurface
-                  : (_hovered && enabled
-                        ? AppColors.text.withValues(alpha: 0.04)
-                        : Colors.transparent),
-              borderRadius: BorderRadius.circular(5.5),
-              border: Border.all(
-                color: selected
-                    ? AppColors.border.withValues(alpha: 0.85)
-                    : Colors.transparent,
-                width: 0.6,
-              ),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: AppColors.controlShadow,
-                        blurRadius: 3,
-                        offset: const Offset(0, 1),
-                      ),
-                    ]
-                  : null,
-            ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: AppColors.controlShadow,
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: MacAction(
+          radius: 6,
+          background: selected ? AppColors.controlSurface : null,
+          onPressed: enabled
+              ? () {
+                  if (!selected) onTap();
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (widget.item.icon != null) ...[
+                if (item.icon != null) ...[
                   Icon(
-                    widget.item.icon,
-                    size: 13.5,
-                    color: selected && enabled ? AppColors.accent : textColor,
+                    item.icon,
+                    size: 14,
+                    color: selected && enabled ? AppColors.accent : color,
                   ),
                   const SizedBox(width: 5),
                 ],
                 Text(
-                  widget.item.label,
+                  item.label,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: textColor,
+                    color: color,
                   ),
                 ),
               ],
@@ -221,14 +244,51 @@ class _MacSegmentTileState<T> extends State<_MacSegmentTile<T>> {
   }
 }
 
-/// 顶部 macOS 工具栏轻量按钮（支持仅图标或图标+文字）。
-class MacToolbarButton extends StatefulWidget {
+/// 使用同一套悬停、键盘焦点和按压反馈，保留子控件的排版。
+class MacAction extends StatelessWidget {
+  const MacAction({
+    required this.child,
+    required this.onPressed,
+    this.radius = 8,
+    this.background,
+    this.tooltip,
+    super.key,
+  });
+
+  final Widget child;
+  final VoidCallback? onPressed;
+  final double radius;
+  final Color? background;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(radius);
+    final action = Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: Material(
+        color: background ?? Colors.transparent,
+        borderRadius: shape,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: shape,
+          focusColor: AppColors.accent.withValues(alpha: 0.16),
+          child: child,
+        ),
+      ),
+    );
+    return tooltip == null ? action : Tooltip(message: tooltip!, child: action);
+  }
+}
+
+class MacToolbarButton extends StatelessWidget {
   const MacToolbarButton({
     required this.icon,
     this.label,
     this.tooltip,
     this.onPressed,
-    this.iconSize = 15,
+    this.iconSize = 17,
     super.key,
   });
 
@@ -239,63 +299,38 @@ class MacToolbarButton extends StatefulWidget {
   final double iconSize;
 
   @override
-  State<MacToolbarButton> createState() => _MacToolbarButtonState();
-}
-
-class _MacToolbarButtonState extends State<MacToolbarButton> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null;
-    final button = MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onPressed,
-        child: Container(
-          height: 28,
-          padding: EdgeInsets.symmetric(
-            horizontal: widget.label == null ? 7 : 9,
-          ),
-          decoration: BoxDecoration(
-            color: _hovered && enabled
-                ? AppColors.text.withValues(alpha: 0.06)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                widget.icon,
-                size: widget.iconSize,
-                color: enabled ? AppColors.muted : AppColors.faint,
-              ),
-              if (widget.label != null) ...[
-                const SizedBox(width: 5),
-                Text(
-                  widget.label!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: enabled ? AppColors.text : AppColors.faint,
-                  ),
+    return MacAction(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: iconSize,
+              color: onPressed != null ? AppColors.muted : AppColors.faint,
+            ),
+            if (label != null) ...[
+              const SizedBox(width: 6),
+              Text(
+                label!,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: onPressed != null ? AppColors.text : AppColors.faint,
                 ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
-    if (widget.tooltip == null) return button;
-    return Tooltip(message: widget.tooltip!, child: button);
   }
 }
 
-/// 侧边栏分组小标题（macOS System Settings / Finder 样式）。
 class MacSidebarSectionHeader extends StatelessWidget {
   const MacSidebarSectionHeader(this.title, {super.key});
 
@@ -304,13 +339,12 @@ class MacSidebarSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 14, 4),
+      padding: const EdgeInsets.fromLTRB(22, 24, 14, 6),
       child: Text(
         title,
-        style: TextStyle(
-          fontSize: 10.5,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: AppColors.faint,
           letterSpacing: 0.2,
         ),
       ),

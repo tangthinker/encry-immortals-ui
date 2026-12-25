@@ -254,7 +254,7 @@ Deeper reading:
 ## Design notes
 
 - **Brand mark**: a brass wax seal pressed onto a paper inlay with a central infinity loop symbolizing permanence and the backup chain — pure vector geometry with no letters or literal keys.
-- **Apple macOS HIG chrome**: neutral window canvas (`#F5F5F7` light / `#1E1E20` dark), pure card surfaces, translucent-feeling grouped sidebar + top unified toolbar beneath the native transparent titlebar, WCAG AA Apple System Blue accents (`#005CC8` / `#54A3FF`), zero Android ink ripples, SF-style Cupertino iconography, tabular numbers for metrics, and `Menlo` monospace for paths and hashes.
+- **Desktop layout** uses a collapsible sidebar and a unified toolbar. Blue highlights primary actions and selections. Fine dividers separate related settings in both appearances. The overview shows backup health, the latest commit and folder locations, with technical information available on demand.
 - **Accessibility**: `Reduce Motion` is honored for transitions, and both light and dark palettes pass automated WCAG AA contrast (`≥ 4.5:1`) verification in [theme_contrast_test.dart](test/app/theme_contrast_test.dart).
 
 <p align="center">

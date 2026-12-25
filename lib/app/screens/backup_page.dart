@@ -10,8 +10,8 @@ import '../../core/lock_inspector.dart';
 import '../../core/progress.dart';
 import '../format.dart';
 import '../theme.dart';
+import '../widgets/folder_row.dart';
 import '../widgets/log_panel.dart';
-import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
 
@@ -74,6 +74,8 @@ class _BackupPageState extends State<BackupPage> {
     if (session == null || profile == null) return;
     if (!profile.sourceExists) {
       setState(() {
+        _dryRun = dryRun;
+        _summary = null;
         _error = '源目录不存在：${profile.sourceRoot}';
         _exitCode = null;
       });
@@ -220,7 +222,7 @@ class _BackupPageState extends State<BackupPage> {
     final exit = result.exit;
     final summary = result.errorSummary;
     final extra = summary == exit.label ? '' : '\n$summary';
-    return '${exit.label}（exit ${result.exitCode}）· ${exit.guidance}$extra';
+    return '${exit.guidance}（退出码 ${result.exitCode}）$extra';
   }
 
   Future<void> _checkLocks() async {
@@ -239,7 +241,7 @@ class _BackupPageState extends State<BackupPage> {
         _lockInfo = targetLock;
         _lockDetail = probe.exitCode == 20
             ? '控制锁被其他进程占用：${profile.vaultDir}/lock'
-            : '控制锁可获取；TargetDir 写锁${targetLock.locked ? '存在' : '不存在'}。';
+            : '控制锁可获取；备份目录写锁${targetLock.locked ? '存在' : '不存在'}。';
       });
     } catch (error) {
       if (!mounted) return;
@@ -256,8 +258,8 @@ class _BackupPageState extends State<BackupPage> {
         backgroundColor: AppColors.surface,
         title: const Text('使用 --break-lock 重试？'),
         content: const Text(
-          '请先确认没有其他 eimmortal 或备份进程在写入这个 TargetDir。'
-          '该选项会删除 TargetDir 的 .eimmortal.lock 并继续备份。',
+          '请先确认没有其他 eimmortal 或备份进程在写入此备份目录。'
+          '该选项会删除备份目录中的 .eimmortal.lock 并继续备份。',
         ),
         actions: [
           TextButton(
@@ -282,6 +284,14 @@ class _BackupPageState extends State<BackupPage> {
     final profile = controller.profile;
     final busy = _running || controller.queue.isBusy;
     final sourceMissing = profile != null && !profile.sourceExists;
+    final canStart = !busy && !sourceMissing && profile != null;
+    final text = Theme.of(context).textTheme;
+    final limit = profile?.sessionMaxMib;
+    final limitLabel = limit == null
+        ? '—'
+        : limit % 1024 == 0
+        ? '${limit ~/ 1024} GiB'
+        : '$limit MiB';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 44),
@@ -291,107 +301,83 @@ class _BackupPageState extends State<BackupPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PageHeader(
+              const PageHeader(
                 title: '备份',
-                subtitle: '增量扫描 → 压缩加密 → 写入 TargetDir；云端同步由网盘客户端负责',
-                trailing: StatusPill(
-                  label: _running ? '运行中' : '空闲',
-                  color: _running ? AppColors.blue : AppColors.faint,
-                  dense: true,
-                ),
+                subtitle: '本次改动将加密保存到备份目录。使用网盘时，云端同步由网盘客户端完成。',
               ),
               const SizedBox(height: 18),
               SectionCard(
-                title: '备份参数',
-                subtitle: '源根目录已固定；只允许备份这个目录',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    InfoRow(
+                    FolderRow(
+                      icon: CupertinoIcons.folder_fill,
                       label: '源目录',
-                      value: profile?.sourceRoot ?? '—',
-                      mono: true,
-                      selectable: true,
-                      valueColor: sourceMissing ? AppColors.danger : null,
-                      trailing: IconButton(
-                        onPressed: profile == null
-                            ? null
-                            : () => controller.platform.revealPath(
-                                profile.sourceRoot,
-                              ),
-                        icon: const Icon(CupertinoIcons.folder_open, size: 15),
-                        tooltip: '在文件管理器中打开',
-                      ),
+                      fixed: true,
+                      path: profile?.sourceRoot,
+                      missing: sourceMissing,
+                      onOpen: controller.platform.revealPath,
                     ),
-                    const Divider(),
-                    InfoRow(
-                      label: 'TargetDir',
-                      value: profile?.targetDir ?? '—',
-                      mono: true,
-                      selectable: true,
-                      trailing: IconButton(
-                        onPressed: profile == null
-                            ? null
-                            : () => controller.platform.revealPath(
-                                profile.targetDir,
-                              ),
-                        icon: const Icon(CupertinoIcons.folder_open, size: 15),
-                        tooltip: '在文件管理器中打开',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _message,
-                      enabled: !busy,
-                      maxLength: 200,
-                      decoration: const InputDecoration(
-                        labelText: '提交信息（可选）',
-                        hintText: '例如：日常增量',
-                        counterText: '',
-                      ),
+                    const Divider(height: 28),
+                    FolderRow(
+                      icon: CupertinoIcons.archivebox_fill,
+                      label: '备份目录',
+                      path: profile?.targetDir,
+                      onOpen: controller.platform.revealPath,
                     ),
                     if (sourceMissing) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
                       NoticeBanner(
-                        message: '源目录不可访问。请确认磁盘/网络位置已挂载，或重新创建 profile。',
+                        message: '无法访问源目录。请确认磁盘或网络位置已挂载，或重新创建工作区。',
                         color: AppColors.danger,
                         icon: CupertinoIcons.folder_badge_minus,
                       ),
                     ],
-                    const SizedBox(height: 16),
-                    Row(
+                    const SizedBox(height: 22),
+                    TextField(
+                      controller: _message,
+                      enabled: !busy,
+                      maxLength: 200,
+                      style: text.bodyLarge,
+                      decoration: const InputDecoration(
+                        labelText: '提交信息（可选）',
+                        hintText: '简要描述本次改动',
+                        counterText: '',
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 10,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: busy || sourceMissing
-                              ? null
-                              : () => _start(dryRun: true),
-                          icon: const Icon(CupertinoIcons.eye, size: 14.5),
-                          label: const Text('预演'),
-                        ),
-                        const SizedBox(width: 10),
-                        FilledButton.icon(
-                          onPressed: busy || sourceMissing
-                              ? null
-                              : () => _start(dryRun: false),
-                          icon: busy
-                              ? MacSpinner(
-                                  size: 14,
-                                  color: AppColors.onAccent,
-                                )
-                              : const Icon(
-                                  CupertinoIcons.cloud_upload,
-                                  size: 15,
+                        Text('单次备份上限  $limitLabel', style: text.bodySmall),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.end,
+                          children: [
+                            Tooltip(
+                              message: '查看本次改动，不写入目标目录',
+                              child: OutlinedButton(
+                                onPressed: canStart
+                                    ? () => _start(dryRun: true)
+                                    : null,
+                                child: Text(
+                                  _running && _dryRun ? '预演中…' : '预演',
                                 ),
-                          label: Text(busy ? '运行中…' : '开始备份'),
-                        ),
-                        const Spacer(),
-                        Text(
-                          'session_max_mib = ${profile?.sessionMaxMib ?? '—'}',
-                          style: TextStyle(
-                            fontFamily: 'Menlo',
-                            fontSize: 10.5,
-                            color: AppColors.faint,
-                          ),
+                              ),
+                            ),
+                            FilledButton(
+                              onPressed: canStart
+                                  ? () => _start(dryRun: false)
+                                  : null,
+                              child: Text(
+                                _running && !_dryRun ? '备份中…' : '开始备份',
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -403,7 +389,6 @@ class _BackupPageState extends State<BackupPage> {
                 _ProgressCard(
                   progress: _progress,
                   dryRun: _dryRun,
-                  logs: _logs,
                   continuous: _continuous,
                   iteration: _iteration,
                   stopRequested: _stopContinuous,
@@ -415,8 +400,8 @@ class _BackupPageState extends State<BackupPage> {
                 BackupResultCard(
                   summary: _summary!,
                   dryRun: _dryRun,
-                  onContinue: () => _start(dryRun: false),
-                  onContinuous: _startContinuous,
+                  onContinue: canStart ? () => _start(dryRun: false) : null,
+                  onContinuous: canStart ? _startContinuous : null,
                   continuousCommits: _continuousCommits,
                   continuousStopped: _continuousStopped,
                   continuousNoProgress: _continuousNoProgress,
@@ -426,8 +411,7 @@ class _BackupPageState extends State<BackupPage> {
               if (_error != null) ...[
                 const SizedBox(height: 18),
                 SectionCard(
-                  title: '操作失败',
-                  accent: AppColors.danger,
+                  title: _dryRun ? '预演失败' : '备份失败',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -443,7 +427,9 @@ class _BackupPageState extends State<BackupPage> {
                         runSpacing: 10,
                         children: [
                           OutlinedButton.icon(
-                            onPressed: _checkingLock ? null : _checkLocks,
+                            onPressed: busy || _checkingLock
+                                ? null
+                                : _checkLocks,
                             icon: const Icon(CupertinoIcons.lock, size: 14.5),
                             label: Text(_checkingLock ? '检查中…' : '检查锁'),
                           ),
@@ -477,13 +463,9 @@ class _BackupPageState extends State<BackupPage> {
                   ),
                 ),
               ],
-              if (_logs.isNotEmpty && !_running) ...[
+              if (_logs.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                SectionCard(
-                  title: '运行日志',
-                  subtitle: '只保留在内存中；包含本地路径，不会写入磁盘',
-                  child: LogPanel(lines: _logs, height: 220),
-                ),
+                LogDisclosure(lines: _logs, initiallyExpanded: _error != null),
               ],
             ],
           ),
@@ -497,7 +479,6 @@ class _ProgressCard extends StatelessWidget {
   const _ProgressCard({
     required this.progress,
     required this.dryRun,
-    required this.logs,
     required this.continuous,
     required this.iteration,
     required this.stopRequested,
@@ -506,7 +487,6 @@ class _ProgressCard extends StatelessWidget {
 
   final CoreProgress? progress;
   final bool dryRun;
-  final List<String> logs;
   final bool continuous;
   final int iteration;
   final bool stopRequested;
@@ -521,9 +501,7 @@ class _ProgressCard extends StatelessWidget {
           : continuous
           ? '持续备份中'
           : '正在备份',
-      subtitle: continuous
-          ? '第 $iteration 次提交 · 每次达到上限后自动继续'
-          : '进度只用于展示；结果以最终 JSON 为准',
+      subtitle: continuous ? '第 $iteration 次提交 · 达到上限后自动继续' : null,
       trailing: Text(
         percent == null ? '准备中' : '$percent%',
         style: TextStyle(
@@ -542,14 +520,15 @@ class _ProgressCard extends StatelessWidget {
               value: percent == null ? null : percent / 100,
             ),
           ),
-          const SizedBox(height: 12),
-          if (progress != null)
+          if (progress != null) ...[
+            const SizedBox(height: 12),
             Text(
               '${progress!.doneFiles}/${progress!.totalFiles} 文件 · '
               '${progress!.doneText}/${progress!.totalText}'
               '${progress!.speedMibPerSecond == null ? '' : ' · ${progress!.speedMibPerSecond!.toStringAsFixed(1)} MiB/s'}',
-              style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
+          ],
           if (progress?.current != null) ...[
             const SizedBox(height: 4),
             Text(
@@ -558,7 +537,7 @@ class _ProgressCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Menlo',
-                fontSize: 10.5,
+                fontSize: 11.5,
                 color: AppColors.faint,
               ),
             ),
@@ -566,17 +545,13 @@ class _ProgressCard extends StatelessWidget {
           if (continuous) ...[
             const SizedBox(height: 12),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.centerRight,
               child: OutlinedButton.icon(
                 onPressed: stopRequested ? null : onStop,
                 icon: const Icon(CupertinoIcons.stop_circle, size: 14.5),
                 label: Text(stopRequested ? '本次完成后停止…' : '停止持续备份'),
               ),
             ),
-          ],
-          if (logs.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            LogPanel(lines: logs, height: 160),
           ],
         ],
       ),
@@ -599,8 +574,8 @@ class BackupResultCard extends StatelessWidget {
 
   final BackupSummary summary;
   final bool dryRun;
-  final VoidCallback onContinue;
-  final VoidCallback onContinuous;
+  final VoidCallback? onContinue;
+  final VoidCallback? onContinuous;
   final int continuousCommits;
   final bool continuousStopped;
   final bool continuousNoProgress;
@@ -619,98 +594,73 @@ class BackupResultCard extends StatelessWidget {
       }
       return '持续备份完成';
     }
+    if (summary.truncated) return '备份尚未完成';
     if (!summary.changed) return '没有变化';
-    return '备份提交完成';
+    return '备份完成';
   }
 
   String get _subtitle {
-    if (dryRun) return '预演不会写入 TargetDir';
+    if (dryRun) return '预演未写入目标目录。';
     if (_isContinuous) {
       if (summary.truncated) {
         return '共完成 $continuousCommits 次提交；仍有剩余数据';
       }
       return '共完成 $continuousCommits 次提交；剩余数据已全部处理';
     }
+    if (summary.truncated && !summary.changed) return '本次未提交改动。';
     if (!summary.changed) return '源目录自上次提交以来没有变化';
-    return '本地提交已写入；等待网盘客户端同步到云端';
+    return '已保存到本地。云端进度请查看网盘客户端。';
   }
 
-  String get _continuousMessage {
+  String get _truncatedMessage {
+    if (dryRun) return '数据量超过单次上限，需要分次备份。选择“继续备份”将写入目标目录。';
     if (continuousLimitReached) {
-      return '已达到 $maxContinuousBackupCommits 次提交上限，为避免无限循环已停止。';
+      return '已达到 $maxContinuousBackupCommits 次提交上限，持续备份已自动停止。';
     }
-    if (continuousNoProgress) {
-      return '连续没有产生新的提交，可能单个文件超过 session_max_mib；'
-          '可提高上限后再继续。';
+    if (continuousNoProgress || !summary.changed) {
+      return '没有产生新的提交。单个文件可能超过单次备份上限，请在设置中提高上限后重试。';
     }
-    if (summary.truncated) {
-      return '已完成 $continuousCommits 次提交，仍有剩余数据；可稍后继续。';
-    }
-    return '共完成 $continuousCommits 次提交，所有可备份数据已处理完毕。';
+    return '本次只提交了部分改动。可再备份一次，或持续备份直至处理完毕。';
   }
 
   @override
   Widget build(BuildContext context) {
-    final warning = summary.truncated;
     return SectionCard(
       title: _title,
       subtitle: _subtitle,
-      accent: warning
-          ? AppColors.amber
-          : summary.changed && !dryRun
-          ? AppColors.success
+      trailing: !dryRun && summary.changed
+          ? StatusPill(
+              icon: CupertinoIcons.checkmark_circle_fill,
+              label: '提交 #${summary.seq}',
+              color: AppColors.success,
+            )
           : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!dryRun && summary.changed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Row(
-                children: [
-                  StatusPill(label: '已提交', color: AppColors.success),
-                  const SizedBox(width: 10),
-                  Text(
-                    'seq ${summary.seq}',
-                    style: TextStyle(
-                      fontFamily: 'Menlo',
-                      fontSize: 12,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (_isContinuous) ...[
-            NoticeBanner(
-              title: summary.truncated ? '仍有剩余数据' : '所有数据已处理',
-              message: _continuousMessage,
-              color: warning ? AppColors.amber : AppColors.success,
-              icon: warning
-                  ? CupertinoIcons.pause_circle
-                  : CupertinoIcons.checkmark_circle,
-            ),
-            const SizedBox(height: 12),
-          ],
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 14,
+            runSpacing: 10,
             children: [
               KeyValueChip(label: '新增', value: '${summary.added}'),
               KeyValueChip(label: '修改', value: '${summary.modified}'),
               KeyValueChip(label: '删除', value: '${summary.deleted}'),
               KeyValueChip(label: '目录', value: '${summary.dirs}'),
               KeyValueChip(label: '明文', value: formatBytes(summary.plainBytes)),
+              KeyValueChip(label: '数据包', value: formatBytes(summary.packBytes)),
               KeyValueChip(
-                label: 'pack',
-                value: formatBytes(summary.packBytes),
-              ),
-              KeyValueChip(
-                label: 'journal',
+                label: '提交日志',
                 value: formatBytes(summary.journalBytes),
               ),
             ],
           ),
+          if (_isContinuous) ...[
+            const SizedBox(height: 12),
+            Text(
+              '以上为本地备份结果，云端同步进度请查看网盘客户端。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           if (summary.skipped > 0) ...[
             const SizedBox(height: 12),
             NoticeBanner(
@@ -721,53 +671,27 @@ class BackupResultCard extends StatelessWidget {
           if (summary.truncated) ...[
             const SizedBox(height: 12),
             NoticeBanner(
-              title: '本次达到 session_max_mib 上限',
-              message: '本次只提交了部分改动，剩余文件需要继续备份。',
+              title: '已达到单次备份上限',
+              message: _truncatedMessage,
               color: AppColors.amber,
               icon: CupertinoIcons.exclamationmark_triangle_fill,
             ),
             const SizedBox(height: 10),
             Wrap(
+              alignment: WrapAlignment.end,
               spacing: 10,
               runSpacing: 8,
               children: [
-                OutlinedButton.icon(
+                OutlinedButton(
                   onPressed: onContinue,
-                  icon: const Icon(CupertinoIcons.arrow_clockwise, size: 14.5),
-                  label: const Text('继续备份'),
+                  child: const Text('继续备份'),
                 ),
                 if (!dryRun)
-                  FilledButton.icon(
+                  FilledButton(
                     onPressed: onContinuous,
-                    icon: const Icon(
-                      CupertinoIcons.arrow_2_circlepath,
-                      size: 15,
-                    ),
-                    label: const Text('持续备份到所有数据备份完毕'),
+                    child: const Text('持续备份到所有数据备份完毕'),
                   ),
               ],
-            ),
-            if (!dryRun) ...[
-              const SizedBox(height: 8),
-              Text(
-                '「继续备份」只再执行一次；「持续备份」会自动重复，直到本次不再达到上限。',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  height: 1.5,
-                  color: AppColors.faint,
-                ),
-              ),
-            ],
-          ],
-          if (!dryRun) ...[
-            const SizedBox(height: 12),
-            Text(
-              '“提交完成”只代表本地 TargetDir 写入成功；云端副本取决于网盘客户端的同步进度。',
-              style: TextStyle(
-                fontSize: 11,
-                height: 1.55,
-                color: AppColors.faint,
-              ),
             ),
           ],
         ],
@@ -797,7 +721,7 @@ class _LockCard extends StatelessWidget {
             info.path,
             style: TextStyle(
               fontFamily: 'Menlo',
-              fontSize: 10.5,
+              fontSize: 11.5,
               color: AppColors.faint,
             ),
           ),
@@ -810,12 +734,12 @@ class _LockCard extends StatelessWidget {
           if (info.toolVersion != null)
             Text(
               'tool ${info.toolVersion}',
-              style: TextStyle(fontSize: 10.5, color: AppColors.faint),
+              style: TextStyle(fontSize: 11.5, color: AppColors.faint),
             ),
           if (info.legacyExists)
             Text(
               '检测到旧版 .apex.lock，也视为写入中。',
-              style: TextStyle(fontSize: 10.5, color: AppColors.amber),
+              style: TextStyle(fontSize: 11.5, color: AppColors.amber),
             ),
         ],
       ),

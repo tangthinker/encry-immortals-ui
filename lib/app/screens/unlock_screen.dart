@@ -1,14 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
 import '../window_title.dart';
-import '../../core/profile.dart';
 import '../format.dart';
 import '../theme.dart';
-import '../widgets/app_mark.dart';
+import '../widgets/entry_screen.dart';
+import '../widgets/vault_folder.dart';
 import '../widgets/mac_controls.dart';
 import '../widgets/section_card.dart';
 import '../widgets/workspace_switcher.dart';
@@ -68,8 +66,8 @@ class _UnlockScreenState extends State<UnlockScreen> {
         backgroundColor: AppColors.surface,
         title: const Text('重置当前工作区？'),
         content: const Text(
-          '会删除当前工作区的控制平面与 profile，其他工作区和 TargetDir 不会被动。'
-          '重新加入需要 Armor Key 与主密码。',
+          '此操作会删除当前工作区的本地配置，保留备份文件和其他工作区。'
+          '重置无法找回密码。再次导入仍需要 Armor Key 和原主密码。',
         ),
         actions: [
           TextButton(
@@ -78,6 +76,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             child: const Text('确认重置'),
           ),
         ],
@@ -93,420 +92,243 @@ class _UnlockScreenState extends State<UnlockScreen> {
     }
   }
 
+  Future<void> _showDetails() {
+    final controller = widget.controller;
+    final profile = controller.profile;
+    final status = controller.previewStatus;
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('工作区详情'),
+        content: SizedBox(
+          width: 510,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                InfoRow(
+                  label: '名称',
+                  value: profile?.name ?? '—',
+                  trailing: StatusPill(
+                    label: profile?.targetExists == true ? '目标可访问' : '目标不可访问',
+                    color: profile?.targetExists == true
+                        ? AppColors.success
+                        : AppColors.amber,
+                  ),
+                ),
+                const Divider(),
+                InfoRow(
+                  label: '源目录',
+                  value: profile?.sourceRoot ?? '—',
+                  selectable: true,
+                ),
+                const Divider(),
+                InfoRow(
+                  label: '备份目录',
+                  value: profile?.targetDir ?? '—',
+                  selectable: true,
+                ),
+                if (status != null) ...[
+                  const Divider(),
+                  InfoRow(
+                    label: '最近提交',
+                    value: status.lastSeq > 0 ? '#${status.lastSeq}' : '尚无备份',
+                  ),
+                  InfoRow(label: '本地数据包', value: '${status.localPacks}'),
+                  InfoRow(
+                    label: '密文大小',
+                    value: formatBytes(status.packTotalBytes),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    final profile = controller.profile;
-
-    return Scaffold(
-      body: Column(
-        children: [
-          const MacTitlebarSpacer(),
-          Expanded(
-            child: ListenableBuilder(
-              listenable: Listenable.merge([controller, controller.queue]),
-              builder: (context, _) {
-                final busy =
-                    _submitting ||
-                    controller.unlocking ||
-                    controller.queue.isBusy;
-                return Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(36, 12, 36, 36),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1020),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final wide = constraints.maxWidth >= 840;
-                          final info = _LibraryInfo(
-                            controller: controller,
-                            profile: profile,
-                          );
-                          final form = _UnlockForm(
-                            controller: controller,
-                            password: _password,
-                            focus: _focus,
-                            obscure: _obscure,
-                            busy: busy,
-                            onToggleObscure: () =>
-                                setState(() => _obscure = !_obscure),
-                            onSubmit: _unlock,
-                            onReset: _reset,
-                          );
-                          if (wide) {
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(flex: 11, child: info),
-                                const SizedBox(width: 18),
-                                Expanded(flex: 9, child: form),
-                              ],
-                            );
-                          }
-                          return Column(
-                            children: [info, const SizedBox(height: 18), form],
-                          );
-                        },
-                      ),
+    final type = Theme.of(context).textTheme;
+    return EntryScreen(
+      controller: controller,
+      maxWidth: 412,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([controller, controller.queue]),
+        builder: (context, _) {
+          final profile = controller.profile;
+          final busy =
+              _submitting || controller.unlocking || controller.queue.isBusy;
+          final warnings =
+              controller.previewStatus?.warnings ?? const <String>[];
+          final error = controller.unlockError;
+          final count = controller.unlockedWorkspaceCount;
+          final running = controller.runningScheduledWorkspaceId;
+          final state = running == null
+              ? null
+              : controller.scheduleStateFor(running);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(child: VaultFolder(width: 132)),
+              const SizedBox(height: 18),
+              Center(
+                child: MacAction(
+                  tooltip: '工作区详情',
+                  onPressed: _showDetails,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            controller.activeWorkspace?.name ??
+                                profile?.name ??
+                                '备份库',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.headlineSmall,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          CupertinoIcons.info_circle,
+                          size: 16,
+                          color: AppColors.faint,
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LibraryInfo extends StatelessWidget {
-  const _LibraryInfo({required this.controller, required this.profile});
-
-  final AppController controller;
-  final Profile? profile;
-
-  @override
-  Widget build(BuildContext context) {
-    final status = controller.previewStatus;
-    final targetDir = profile?.targetDir ?? '—';
-    final sourceRoot = profile?.sourceRoot ?? '—';
-    final targetExists = targetDir != '—' && Directory(targetDir).existsSync();
-    return Container(
-      padding: const EdgeInsets.all(26),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSoft, width: 0.6),
-        boxShadow: AppColors.isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: AppColors.controlShadow,
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '输入主密码以解锁工作区。',
+                textAlign: TextAlign.center,
+                style: type.bodyMedium?.copyWith(fontSize: 14),
+              ),
+              const SizedBox(height: 24),
+              TextField(
+                controller: _password,
+                focusNode: _focus,
+                obscureText: _obscure,
+                autofocus: true,
+                enabled: !busy,
+                autocorrect: false,
+                enableSuggestions: false,
+                onSubmitted: (_) => _unlock(),
+                decoration: InputDecoration(
+                  hintText: '主密码',
+                  prefixIcon: Icon(
+                    CupertinoIcons.lock,
+                    size: 18,
+                    color: AppColors.faint,
+                  ),
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    tooltip: _obscure ? '显示密码' : '隐藏密码',
+                    icon: Icon(
+                      _obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
+                      size: 18,
+                      color: AppColors.faint,
+                    ),
+                  ),
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                NoticeBanner(
+                  title: '解锁失败',
+                  message: error,
+                  color: AppColors.danger,
+                  icon: CupertinoIcons.lock,
                 ),
               ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const AppMark(size: 42),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Encry Immortals',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.text,
-                      ),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                onPressed: busy ? null : _unlock,
+                child: busy ? const MacSpinner() : const Text('解锁'),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () => showWorkspaceSwitcher(context, controller),
+                    child: const Text('切换工作区'),
+                  ),
+                  TextButton(
+                    onPressed: busy ? null : _reset,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.muted,
                     ),
-                    SizedBox(height: 2),
-                    Text(
-                      '本地加密备份控制台',
-                      style: TextStyle(fontSize: 11, color: AppColors.faint),
-                    ),
-                  ],
-                ),
+                    child: const Text('重置工作区…'),
+                  ),
+                ],
               ),
-              StatusPill(
-                label: targetExists ? '目标可访问' : '目标不可访问',
-                color: targetExists ? AppColors.success : AppColors.amber,
-                dense: true,
+              const SizedBox(height: 14),
+              Text(
+                '主密码仅保留在内存中，锁定或退出后清除。',
+                textAlign: TextAlign.center,
+                style: type.bodySmall,
               ),
-            ],
-          ),
-          const SizedBox(height: 28),
-          Text(
-            profile?.name ?? '备份库',
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-              color: AppColors.text,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            profile?.mode.label ?? '本地备份库',
-            style: TextStyle(fontSize: 12.5, color: AppColors.faint),
-          ),
-          const SizedBox(height: 24),
-          const Divider(),
-          InfoRow(
-            label: 'TargetDir',
-            value: targetDir,
-            mono: true,
-            selectable: true,
-          ),
-          const Divider(),
-          InfoRow(
-            label: '源根目录',
-            value: sourceRoot,
-            mono: true,
-            selectable: true,
-          ),
-          const Divider(),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _Metric(
-                label: '最近提交',
-                value: status == null ? '—' : 'seq ${status.lastSeq}',
-              ),
-              const SizedBox(width: 10),
-              _Metric(
-                label: '本地 pack',
-                value: status == null ? '—' : '${status.localPacks}',
-              ),
-              const SizedBox(width: 10),
-              _Metric(
-                label: '密文体积',
-                value: status == null
-                    ? '—'
-                    : formatBytes(status.packTotalBytes),
-              ),
-            ],
-          ),
-          if (controller.targetLock?.locked == true) ...[
-            const SizedBox(height: 18),
-            NoticeBanner(
-              title: '检测到写锁',
-              message:
-                  'TargetDir 中存在 .eimmortal.lock，上次写入可能被中断。'
-                  '进入应用后可在设置中诊断，不要直接删除。',
-              color: AppColors.amber,
-              icon: CupertinoIcons.lock,
-            ),
-          ],
-          if (status != null && status.warnings.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            NoticeBanner(
-              title: '健康提醒',
-              message: status.warnings.join('\n'),
-              color: AppColors.amber,
-            ),
-          ],
-          const SizedBox(height: 24),
-          Text(
-            '主密码只存在于当前进程内存，不会写入磁盘或日志。锁定或退出后需要重新输入。',
-            style: TextStyle(fontSize: 11, height: 1.6, color: AppColors.faint),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceRaised,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: AppColors.borderSoft),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(fontSize: 10.5, color: AppColors.faint),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _UnlockForm extends StatelessWidget {
-  const _UnlockForm({
-    required this.controller,
-    required this.password,
-    required this.focus,
-    required this.obscure,
-    required this.busy,
-    required this.onToggleObscure,
-    required this.onSubmit,
-    required this.onReset,
-  });
-
-  final AppController controller;
-  final TextEditingController password;
-  final FocusNode focus;
-  final bool obscure;
-  final bool busy;
-  final VoidCallback onToggleObscure;
-  final VoidCallback onSubmit;
-  final VoidCallback onReset;
-
-  @override
-  Widget build(BuildContext context) {
-    final error = controller.unlockError;
-    final unlockedCount = controller.unlockedWorkspaceCount;
-    final runningId = controller.runningScheduledWorkspaceId;
-    final runningState = runningId == null
-        ? null
-        : controller.scheduleStateFor(runningId);
-    final hasBackground = unlockedCount > 0 || controller.scheduledBackupRunning;
-    return Container(
-      padding: const EdgeInsets.all(26),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSoft, width: 0.6),
-        boxShadow: AppColors.isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: AppColors.controlShadow,
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
+              if (profile != null && !profile.targetExists) ...[
+                const SizedBox(height: 14),
+                NoticeBanner(
+                  title: '备份目录不可访问',
+                  message: profile.targetDir,
+                  icon: CupertinoIcons.folder_badge_minus,
                 ),
               ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            '解锁',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: AppColors.text,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            '使用主密码解锁控制平面，密码不会保存。',
-            style: TextStyle(fontSize: 12, color: AppColors.faint),
-          ),
-          const SizedBox(height: 24),
-          TextField(
-            controller: password,
-            focusNode: focus,
-            obscureText: obscure,
-            autofocus: true,
-            enabled: !busy,
-            onSubmitted: (_) => onSubmit(),
-            decoration: InputDecoration(
-              labelText: '主密码',
-              hintText: '输入创建库时设置的主密码',
-              suffixIcon: IconButton(
-                onPressed: onToggleObscure,
-                icon: Icon(
-                  obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
-                  size: 16,
-                  color: AppColors.faint,
+              if (controller.targetLock?.locked == true) ...[
+                const SizedBox(height: 14),
+                const NoticeBanner(
+                  title: '检测到写锁',
+                  message: '上次写入可能被中断。请在解锁后前往设置诊断，切勿直接删除锁文件。',
+                  icon: CupertinoIcons.lock,
                 ),
-                tooltip: obscure ? '显示密码' : '隐藏密码',
-              ),
-            ),
-          ),
-          if (error != null) ...[
-            const SizedBox(height: 16),
-            NoticeBanner(
-              title: '解锁失败',
-              message: error,
-              color: AppColors.danger,
-              icon: CupertinoIcons.lock,
-            ),
-          ],
-          const SizedBox(height: 18),
-          FilledButton(
-            onPressed: busy ? null : onSubmit,
-            child: busy
-                ? MacSpinner(size: 15, color: AppColors.onAccent)
-                : const Text('解锁'),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: busy
-                    ? null
-                    : () => showWorkspaceSwitcher(context, controller),
-                icon: const Icon(CupertinoIcons.arrow_2_circlepath, size: 14),
-                label: const Text('切换工作区'),
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: busy ? null : onReset,
-                child: Text(
-                  '忘记密码或重置当前工作区',
-                  style: TextStyle(color: AppColors.faint, fontSize: 11.5),
+              ],
+              if (warnings.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                NoticeBanner(message: warnings.join('\n')),
+              ],
+              if (count > 0 || controller.scheduledBackupRunning) ...[
+                const SizedBox(height: 14),
+                NoticeBanner(
+                  title: state == null
+                      ? '后台有 $count 个工作区已解锁'
+                      : '正在备份「${state.name}」',
+                  message: state == null
+                      ? '这些工作区仍会按计划备份。锁定全部或退出可清除所有主密码。'
+                      : '当前有 $count 个工作区已解锁。备份结束后可切换或解锁工作区。',
+                  color: AppColors.blue,
+                  icon: CupertinoIcons.timer,
+                  action: count > 0
+                      ? TextButton(
+                          onPressed: busy ? null : controller.lockAll,
+                          child: const Text('锁定全部'),
+                        )
+                      : null,
                 ),
-              ),
+              ],
             ],
-          ),
-          if (hasBackground) ...[
-            const SizedBox(height: 10),
-            NoticeBanner(
-              title: runningState != null
-                  ? '后台正在执行定时备份 · ${runningState.name}'
-                  : '后台仍有 $unlockedCount 个工作区保持解锁',
-              message: runningState != null
-                  ? '当前共有 $unlockedCount 个工作区处于内存解锁状态，队列空闲后可切换或解锁当前工作区。'
-                  : '这些工作区会继续按计划执行定时备份；退出应用或点击「锁定全部」可清除内存中的所有主密码。',
-              color: AppColors.blue,
-              icon: CupertinoIcons.timer,
-              action: unlockedCount > 0
-                  ? TextButton(
-                      onPressed: busy ? null : () => controller.lockAll(),
-                      child: const Text('锁定全部'),
-                    )
-                  : null,
-            ),
-          ],
-          const Divider(),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Icon(
-                CupertinoIcons.lock,
-                size: 13.5,
-                color: AppColors.faint,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  '连续失败不会删除数据；请确认是否还有 CLI 或其他实例在运行。',
-                  style: TextStyle(fontSize: 10.5, color: AppColors.faint),
-                ),
-              ),
-              TextButton(
-                onPressed: () => controller.quit(),
-                child: const Text('退出'),
-              ),
-            ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }

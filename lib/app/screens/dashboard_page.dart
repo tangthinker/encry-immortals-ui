@@ -1,16 +1,16 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 
 import '../app_controller.dart';
 import '../../core/core_models.dart';
-import '../../core/profile.dart';
 import '../format.dart';
 import '../theme.dart';
 import '../widgets/chain_seal.dart';
+import '../widgets/folder_row.dart';
 import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
+import '../widgets/vault_folder.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
@@ -84,10 +84,11 @@ class _DashboardPageState extends State<DashboardPage> {
       if (!mounted) return;
       final historyResult = await session.history();
       if (!mounted) return;
-      final commits = historyResult.jsonList
+      final commits =
+          historyResult.jsonList
               ?.map((item) => CommitEntry.fromJson(asJsonMap(item)))
               .toList() ??
-          const <CommitEntry>[];
+          <CommitEntry>[];
       commits.sort((a, b) => b.seq.compareTo(a.seq));
       setState(() {
         _status = status;
@@ -116,52 +117,35 @@ class _DashboardPageState extends State<DashboardPage> {
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 44),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1080),
+          constraints: const BoxConstraints(maxWidth: 960),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               PageHeader(
                 title: '概览',
-                subtitle: profile == null
-                    ? '未配置'
-                    : '${profile.mode.label} · ${p.basename(profile.targetDir)}',
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextButton.icon(
-                      onPressed: _loading ? null : () => _load(),
-                      icon: const Icon(
-                        CupertinoIcons.arrow_clockwise,
-                        size: 14,
-                      ),
-                      label: const Text('刷新'),
+                    OutlinedButton(
+                      onPressed: () => widget.onNavigate(3),
+                      child: const Text('恢复…'),
                     ),
-                    const SizedBox(width: 8),
-                    StatusPill(
-                      label: _loading
-                          ? '刷新中'
-                          : status?.isHealthy == true
-                          ? '健康'
-                          : status == null
-                          ? '不可用'
-                          : '需注意',
-                      color: _loading
-                          ? AppColors.blue
-                          : status?.isHealthy == true
-                          ? AppColors.success
-                          : AppColors.amber,
-                      dense: true,
+                    const SizedBox(width: 10),
+                    FilledButton.icon(
+                      onPressed: () => widget.onNavigate(1),
+                      icon: const Icon(CupertinoIcons.cloud_upload, size: 16),
+                      label: const Text('备份…'),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               if (targetMissing || sourceMissing) ...[
                 NoticeBanner(
                   title: '目录不可访问',
                   message: [
                     if (sourceMissing) '源目录不存在：${profile.sourceRoot}',
-                    if (targetMissing) 'TargetDir 不存在：${profile.targetDir}',
+                    if (targetMissing) '备份目录不存在：${profile.targetDir}',
                   ].join('\n'),
                   color: AppColors.danger,
                   icon: CupertinoIcons.folder_badge_minus,
@@ -184,48 +168,42 @@ class _DashboardPageState extends State<DashboardPage> {
               if (_loading && status == null)
                 const _LoadingCard()
               else if (status != null) ...[
-                _MetricsGrid(status: status, latest: latest),
-                const SizedBox(height: 16),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final wide = constraints.maxWidth >= 900;
-                    final health = _HealthCard(
-                      status: status,
-                      onVerify: () => widget.onNavigate(4),
-                    );
-                    final latestCard = _LatestCommitCard(
-                      commit: latest,
-                      onHistory: () => widget.onNavigate(2),
-                      onBackup: () => widget.onNavigate(1),
-                    );
-                    if (wide) {
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 11, child: health),
-                          const SizedBox(width: 16),
-                          Expanded(flex: 10, child: latestCard),
-                        ],
-                      );
-                    }
-                    return Column(
-                      children: [
-                        health,
-                        const SizedBox(height: 16),
-                        latestCard,
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                _PathsCard(
-                  profile: profile,
-                  onBackup: () => widget.onNavigate(1),
-                  onRestore: () => widget.onNavigate(3),
+                _Summary(
+                  status: status,
+                  localVault: profile?.vaultDir,
+                  unavailable: sourceMissing || targetMissing || _error != null,
                   onVerify: () => widget.onNavigate(4),
                 ),
-              ] else
-                _EmptyCard(onRetry: () => _load()),
+                const SizedBox(height: 18),
+                _LastBackup(
+                  commit: latest,
+                  hasBackups: status.lastSeq > 0,
+                  onHistory: () => widget.onNavigate(2),
+                ),
+                const SizedBox(height: 18),
+                SectionCard(
+                  child: Column(
+                    children: [
+                      FolderRow(
+                        icon: CupertinoIcons.folder_fill,
+                        label: '源目录',
+                        fixed: true,
+                        path: profile?.sourceRoot,
+                        missing: sourceMissing,
+                        onOpen: widget.controller.platform.revealPath,
+                      ),
+                      const Divider(height: 28),
+                      FolderRow(
+                        icon: CupertinoIcons.archivebox_fill,
+                        label: '备份目录',
+                        path: profile?.targetDir,
+                        missing: targetMissing,
+                        onOpen: widget.controller.platform.revealPath,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -259,372 +237,242 @@ class _LoadingCard extends StatelessWidget {
   }
 }
 
-class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return SectionCard(
-      child: EmptyState(
-        icon: CupertinoIcons.cloud,
-        title: '还没有可展示的状态',
-        message: '检查 TargetDir 是否可访问，然后重试。',
-        action: OutlinedButton(
-          onPressed: onRetry,
-          child: const Text('重试'),
-        ),
-      ),
-    );
-  }
-}
-
-class _MetricsGrid extends StatelessWidget {
-  const _MetricsGrid({required this.status, required this.latest});
-
-  final VaultStatus status;
-  final CommitEntry? latest;
-
-  @override
-  Widget build(BuildContext context) {
-    final metrics = [
-      (
-        '最近提交',
-        status.lastSeq == 0 ? '尚无' : 'seq ${status.lastSeq}',
-        latest == null ? '还没有备份记录' : formatDateTime(latest!.timestamp),
-        CupertinoIcons.number_square,
-        AppColors.accent,
-      ),
-      (
-        '本地 packs',
-        '${status.localPacks}',
-        '引用 ${status.referencedPacks} · 缺失 ${status.missingPacks}',
-        CupertinoIcons.cube_box,
-        AppColors.blue,
-      ),
-      (
-        '密文体积',
-        formatBytes(status.packTotalBytes),
-        '逻辑源 ${formatBytes(status.logicalSourceBytes)}',
-        CupertinoIcons.layers,
-        AppColors.violet,
-      ),
-      (
-        '链状态',
-        status.verified ? '已验证' : '未验证',
-        '锚点 ${status.anchorShort.isEmpty ? '—' : status.anchorShort}',
-        status.verified
-            ? CupertinoIcons.checkmark_shield
-            : CupertinoIcons.exclamationmark_shield,
-        status.verified ? AppColors.success : AppColors.amber,
-      ),
-    ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 900 ? 4 : 2;
-        final spacing = 14.0;
-        final width =
-            (constraints.maxWidth - spacing * (columns - 1)) / columns;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: [
-            for (final metric in metrics)
-              SizedBox(
-                width: width,
-                child: _MetricCard(
-                  label: metric.$1,
-                  value: metric.$2,
-                  detail: metric.$3,
-                  icon: metric.$4,
-                  color: metric.$5,
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.label,
-    required this.value,
-    required this.detail,
-    required this.icon,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final String detail;
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderSoft, width: 0.6),
-        boxShadow: AppColors.isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: AppColors.controlShadow,
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(fontSize: 11, color: AppColors.faint),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.4,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: AppColors.text,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            detail,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 10.5, color: AppColors.faint),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HealthCard extends StatelessWidget {
-  const _HealthCard({required this.status, required this.onVerify});
-
-  final VaultStatus status;
-  final VoidCallback onVerify;
-
-  @override
-  Widget build(BuildContext context) {
-    final warnings = status.warnings;
-    final healthy = status.isHealthy && !status.hasUnlockWarning;
-    return SectionCard(
-      title: '健康度',
-      subtitle: healthy
-          ? '以 CLI 的 status --chain 为准 · 正常'
-          : '以 CLI 的 status --chain 为准 · 需注意',
-      trailing: ChainSeal(
-        anchor: status.anchorShort,
-        verified: healthy,
-        size: 78,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InfoRow(
-            label: 'vault_id',
-            value: status.vaultId.isEmpty ? '—' : status.vaultId,
-            mono: true,
-          ),
-          const Divider(),
-          InfoRow(
-            label: 'packs',
-            value:
-                'local ${status.localPacks} · referenced ${status.referencedPacks} · '
-                'orphan ${status.orphanPacks} · missing ${status.missingPacks}',
-          ),
-          if (warnings.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            NoticeBanner(
-              message: warnings.join('\n'),
-              color: status.hasUnlockWarning ? AppColors.danger : AppColors.amber,
-              title: '提醒',
-            ),
-          ],
-          const SizedBox(height: 14),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: onVerify,
-              icon: const Icon(CupertinoIcons.checkmark_shield, size: 14.5),
-              label: const Text('运行校验'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LatestCommitCard extends StatelessWidget {
-  const _LatestCommitCard({
-    required this.commit,
-    required this.onHistory,
-    required this.onBackup,
-  });
-
-  final CommitEntry? commit;
-  final VoidCallback onHistory;
-  final VoidCallback onBackup;
-
-  @override
-  Widget build(BuildContext context) {
-    return SectionCard(
-      title: '最近一次提交',
-      subtitle: commit == null ? '还没有备份历史' : formatDateTime(commit!.timestamp),
-      child: commit == null
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                 Text(
-                  '创建库后还没有提交。先做一次备份，历史记录会出现在这里。',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.6,
-                    color: AppColors.faint,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: onBackup,
-                  icon: const Icon(CupertinoIcons.cloud_upload, size: 14.5),
-                  label: const Text('开始备份'),
-                ),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  commit!.message.isEmpty ? '（无提交信息）' : commit!.message,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style:  TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    height: 1.5,
-                    color: AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    KeyValueChip(label: 'seq', value: '${commit!.seq}'),
-                    KeyValueChip(label: 'ops', value: '${commit!.ops}'),
-                    KeyValueChip(label: 'dirs', value: '${commit!.dirs}'),
-                    KeyValueChip(label: 'packs', value: '${commit!.packs}'),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    OutlinedButton(
-                      onPressed: onHistory,
-                      child: const Text('查看历史'),
-                    ),
-                    const SizedBox(width: 10),
-                    TextButton(
-                      onPressed: onBackup,
-                      child: const Text('再次备份'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-    );
-  }
-}
-
-class _PathsCard extends StatelessWidget {
-  const _PathsCard({
-    required this.profile,
-    required this.onBackup,
-    required this.onRestore,
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.status,
+    required this.localVault,
+    required this.unavailable,
     required this.onVerify,
   });
 
-  final Profile? profile;
-  final VoidCallback onBackup;
-  final VoidCallback onRestore;
+  final VaultStatus status;
+  final String? localVault;
+  final bool unavailable;
   final VoidCallback onVerify;
+
+  Future<void> _showDetails(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('备份库详情'),
+      content: SizedBox(
+        width: 510,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ChainSeal(
+                anchor: status.anchorShort,
+                verified: status.verified && !status.hasUnlockWarning,
+              ),
+              const SizedBox(height: 16),
+              InfoRow(
+                label: '备份库 ID',
+                value: status.vaultId.isEmpty ? '—' : status.vaultId,
+                mono: true,
+                selectable: true,
+              ),
+              const Divider(),
+              InfoRow(
+                label: '本地配置目录',
+                value: localVault ?? '—',
+                mono: true,
+                selectable: true,
+              ),
+              const Divider(),
+              InfoRow(
+                label: '数据包',
+                value:
+                    '本地 ${status.localPacks} · 引用 ${status.referencedPacks} · 未引用 ${status.orphanPacks} · 缺失 ${status.missingPacks}',
+              ),
+              const Divider(),
+              InfoRow(label: '临时文件', value: '${status.tmpEntries}'),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('关闭'),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final type = Theme.of(context).textTheme;
+    final healthy = status.isHealthy && !unavailable;
+    final verified = status.verified && !status.hasUnlockWarning;
+    final metrics = [
+      ('最新提交', status.lastSeq == 0 ? '—' : '#${status.lastSeq}'),
+      ('本地数据包', '${status.localPacks}'),
+      ('源文件大小', formatBytes(status.logicalSourceBytes)),
+      ('密文大小', formatBytes(status.packTotalBytes)),
+    ];
     return SectionCard(
-      title: '路径与快捷操作',
-      subtitle: '源根目录在创建 profile 时固定',
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InfoRow(
-            label: '源目录',
-            value: profile?.sourceRoot ?? '—',
-            mono: true,
-            selectable: true,
-          ),
-          const Divider(),
-          InfoRow(
-            label: 'TargetDir',
-            value: profile?.targetDir ?? '—',
-            mono: true,
-            selectable: true,
-          ),
-          const Divider(),
-          InfoRow(
-            label: '本地 vault',
-            value: profile?.vaultDir ?? '—',
-            mono: true,
-            selectable: true,
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
+          Row(
             children: [
-              FilledButton.icon(
-                onPressed: onBackup,
-                icon: const Icon(CupertinoIcons.cloud_upload, size: 14.5),
-                label: const Text('备份'),
-              ),
-              OutlinedButton.icon(
-                onPressed: onRestore,
-                icon: const Icon(
-                  CupertinoIcons.arrow_counterclockwise,
-                  size: 14.5,
+              const VaultFolder(width: 86),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            unavailable
+                                ? '备份状态待确认'
+                                : healthy
+                                ? '备份库正常'
+                                : '备份库需要检查',
+                            style: type.headlineSmall?.copyWith(fontSize: 20),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          healthy
+                              ? CupertinoIcons.checkmark_circle_fill
+                              : CupertinoIcons.exclamationmark_triangle_fill,
+                          color: healthy ? AppColors.success : AppColors.amber,
+                          size: 18,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      children: [
+                        Text(
+                          verified ? '备份链已验证' : '备份链未验证',
+                          style: type.bodyMedium,
+                        ),
+                        MacAction(
+                          onPressed: () => _showDetails(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 3,
+                            ),
+                            child: Text(
+                              '查看详情',
+                              style: type.bodyMedium?.copyWith(
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                label: const Text('恢复'),
               ),
               OutlinedButton.icon(
+                icon: const Icon(CupertinoIcons.checkmark_shield, size: 15),
                 onPressed: onVerify,
-                icon: const Icon(CupertinoIcons.checkmark_shield, size: 14.5),
-                label: const Text('校验'),
+                label: const Text('运行校验'),
               ),
             ],
           ),
+          const Divider(height: 36),
+          Row(
+            children: [
+              for (final metric in metrics)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(metric.$1, style: type.bodyMedium),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          metric.$2,
+                          style: type.headlineSmall?.copyWith(
+                            fontSize: 21,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          if (status.warnings.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            NoticeBanner(
+              message: status.warnings.join('\n'),
+              color: status.hasUnlockWarning
+                  ? AppColors.danger
+                  : AppColors.amber,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LastBackup extends StatelessWidget {
+  const _LastBackup({
+    required this.commit,
+    required this.hasBackups,
+    required this.onHistory,
+  });
+
+  final CommitEntry? commit;
+  final bool hasBackups;
+  final VoidCallback onHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    final latest = commit;
+    final type = Theme.of(context).textTheme;
+    return SectionCard(
+      child: Row(
+        children: [
+          Icon(CupertinoIcons.clock, size: 22, color: AppColors.accent),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('最近备份', style: type.titleMedium),
+                const SizedBox(height: 4),
+                if (latest == null)
+                  Text(
+                    hasBackups ? '未能读取最近的备份记录。' : '完成首次备份后，你可以在这里查看记录。',
+                    style: type.bodyMedium,
+                  )
+                else ...[
+                  Text(
+                    [
+                      formatDateTime(latest.timestamp),
+                      if (latest.message.isNotEmpty) latest.message,
+                    ].join('  ·  '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.bodyMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${latest.ops} 项操作   ·   ${latest.dirs} 个目录   ·   ${latest.packs} 个数据包',
+                    style: type.bodySmall,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          TextButton(onPressed: onHistory, child: const Text('查看历史')),
         ],
       ),
     );

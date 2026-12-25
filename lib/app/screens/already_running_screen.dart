@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
 import '../widgets/app_mark.dart';
 import '../widgets/mac_controls.dart';
 
@@ -11,6 +10,7 @@ class AlreadyRunningScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final type = Theme.of(context).textTheme;
     return Scaffold(
       body: Column(
         children: [
@@ -18,57 +18,24 @@ class AlreadyRunningScreen extends StatelessWidget {
           Expanded(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Container(
-                  width: 500,
-                  padding: const EdgeInsets.all(26),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AppColors.borderSoft,
-                      width: 0.6,
-                    ),
-                    boxShadow: AppColors.isDark
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: AppColors.controlShadow,
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                  ),
+                padding: const EdgeInsets.all(28),
+                child: SizedBox(
+                  width: 390,
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AppMark(size: 42),
-                      const SizedBox(height: 18),
+                      const AppMark(size: 64),
+                      const SizedBox(height: 22),
+                      Text('应用已经在运行', style: type.headlineSmall),
+                      const SizedBox(height: 10),
                       Text(
-                        '应用已经在运行',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.text,
-                        ),
+                        '为避免同时写入备份库，请切换到已打开的窗口。',
+                        textAlign: TextAlign.center,
+                        style: type.bodyMedium,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '同一时间只允许一个实例操作备份库，避免控制锁与写入冲突。请切换到已打开的窗口。',
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.55,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: OutlinedButton(
-                          onPressed: () => exit(0),
-                          child: const Text('退出'),
-                        ),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        onPressed: () => exit(0),
+                        child: const Text('关闭此窗口'),
                       ),
                     ],
                   ),

@@ -14,7 +14,9 @@ import '../../../core/onboarding_service.dart';
 import '../../../core/profile.dart';
 import '../../../core/vault_settings.dart';
 import '../../theme.dart';
-import '../../widgets/app_mark.dart';
+import '../../widgets/entry_screen.dart';
+import '../../widgets/page_header.dart';
+import '../../widgets/vault_folder.dart';
 import '../../widgets/log_panel.dart';
 import '../../widgets/mac_controls.dart';
 import '../../widgets/section_card.dart';
@@ -93,6 +95,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _resetForm() {
+    _obscure = true;
     _sourceRoot = null;
     _targetDir = null;
     _password.clear();
@@ -112,7 +115,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _pickDirectory({required bool source}) async {
     final path = await getDirectoryPath(
-      confirmButtonText: source ? '选择源目录' : '选择 TargetDir',
+      confirmButtonText: source ? '选择源目录' : '选择备份目录',
     );
     if (path == null || !mounted) return;
     setState(() {
@@ -129,20 +132,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final source = _sourceRoot;
     final target = _targetDir;
     if (source == null) return '请选择要备份的源目录。';
-    if (target == null) return '请选择 TargetDir。';
+    if (target == null) return '请选择备份目录。';
     if (!Directory(source).existsSync()) return '源目录不存在：$source';
-    if (!Directory(target).existsSync()) return 'TargetDir 不存在：$target';
+    if (!Directory(target).existsSync()) return '备份目录不存在：$target';
     final s = p.canonicalize(source);
     final t = p.canonicalize(target);
     if (p.equals(s, t) || p.isWithin(s, t) || p.isWithin(t, s)) {
-      return '源目录与 TargetDir 不能相同或互相包含。';
+      return '源目录与备份目录不能相同或互相包含。';
     }
     if (join) {
       final hasData =
           Directory(p.join(t, 'meta')).existsSync() ||
           Directory(p.join(t, 'data')).existsSync();
       if (!hasData) {
-        return 'TargetDir 里没有 meta/ 或 data/，不像 eimmortal 备份目录。';
+        return '找不到 meta/ 或 data/。请选择包含已有备份的文件夹。';
       }
     } else {
       try {
@@ -151,10 +154,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             .where((entry) => p.basename(entry.path) != '.DS_Store')
             .toList();
         if (entries.isNotEmpty) {
-          return '新建工作区要求 TargetDir 为空；已有备份请使用“导入已有工作区”。';
+          return '新建工作区需要空的备份目录。已有备份请使用“导入已有工作区”。';
         }
       } on FileSystemException catch (error) {
-        return '无法读取 TargetDir：$error';
+        return '无法读取备份目录：$error';
       }
     }
     return null;
@@ -346,7 +349,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.surface,
         title: const Text('取消当前操作？'),
-        content: const Text('会终止正在运行的 sidecar，并清理本次尝试写入的本地控制平面。'),
+        content: const Text('应用会停止当前任务，并清理本次创建的本地配置。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -363,6 +366,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _resetLocal() async {
+    final reset = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('重置本地配置？'),
+        content: const Text('将清除当前工作区的本地配置并返回工作区选择页。备份目录中的文件会保留。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('重置'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || reset != true) return;
     try {
       await widget.controller.resetLocalConfig();
     } catch (error) {
@@ -373,6 +395,64 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_mode == _Mode.choice) {
+      return EntryScreen(
+        controller: widget.controller,
+        child: Column(
+          children: [
+            const VaultFolder(),
+            const SizedBox(height: 22),
+            Text('新建或导入工作区', style: Theme.of(context).textTheme.displaySmall),
+            const SizedBox(height: 10),
+            Text(
+              '文件在本机加密，再备份到你选择的位置。',
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontSize: 15),
+            ),
+            const SizedBox(height: 34),
+            SectionCard(
+              padding: const EdgeInsets.all(5),
+              child: Column(
+                children: [
+                  _ChoiceRow(
+                    icon: CupertinoIcons.folder_badge_plus,
+                    title: '新建工作区',
+                    description: '选择要备份的文件夹，设置主密码',
+                    onTap: _startCreate,
+                  ),
+                  const Divider(indent: 64, endIndent: 16),
+                  _ChoiceRow(
+                    icon: CupertinoIcons.tray_arrow_down,
+                    title: '导入已有工作区',
+                    description: '使用 Armor Key 和主密码打开已有备份',
+                    onTap: _startJoin,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  CupertinoIcons.lock_shield,
+                  size: 14,
+                  color: AppColors.faint,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    '主密码不会保存，遗失后无法找回。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       body: Column(
         children: [
@@ -380,15 +460,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Expanded(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(36, 12, 36, 36),
+                key: ValueKey((_mode, _step)),
+                padding: const EdgeInsets.fromLTRB(36, 20, 36, 48),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 980),
+                  constraints: const BoxConstraints(maxWidth: 740),
                   child: switch (_mode) {
-                    _Mode.choice => _buildChoice(),
-                    _Mode.create => _buildForm(isJoin: false),
-                    _Mode.join => _buildForm(isJoin: true),
                     _Mode.createSuccess => _buildCreateSuccess(),
                     _Mode.joinSuccess => _buildJoinSuccess(),
+                    _ => _buildForm(isJoin: _mode == _Mode.join),
                   },
                 ),
               ),
@@ -399,121 +478,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildChoice() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            const AppMark(size: 48),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Encry Immortals',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.text,
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    '本地优先的加密增量备份',
-                    style: TextStyle(fontSize: 12, color: AppColors.faint),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: () => widget.controller.quit(),
-              child: const Text('退出'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 36),
-        Text(
-          '新建或导入工作区',
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-            color: AppColors.text,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '新建一个工作区，或从另一台机器带来的 Armor Key 导入已有备份。'
-          '每个工作区拥有独立的 profile、config.toml 和本地控制平面。',
-          style: TextStyle(fontSize: 13, height: 1.6, color: AppColors.muted),
-        ),
-        const SizedBox(height: 26),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 760;
-            final create = _ChoiceCard(
-              icon: CupertinoIcons.plus_circle,
-              color: AppColors.accent,
-              title: '新建工作区',
-              description: '选择一个源目录和一个空的 TargetDir，设置主密码并生成 Armor Key。',
-              bullets: const [
-                'TargetDir 建议放在网盘同步目录',
-                '源根目录会被固定，之后不能随意更换',
-                '创建后请立刻保存 Armor Key',
-              ],
-              onTap: _startCreate,
-            );
-            final join = _ChoiceCard(
-              icon: CupertinoIcons.link,
-              color: AppColors.blue,
-              title: '导入已有工作区',
-              description: '选择已有 TargetDir，粘贴另一台机器的 Armor Key，再用主密码验证。',
-              bullets: const [
-                '不会重新加密已有数据',
-                '需要 Armor Key 与主密码',
-                '加入后会先跑 doctor --chain',
-              ],
-              onTap: _startJoin,
-            );
-            if (wide) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: create),
-                  const SizedBox(width: 18),
-                  Expanded(child: join),
-                ],
-              );
-            }
-            return Column(children: [create, const SizedBox(height: 14), join]);
-          },
-        ),
-        const SizedBox(height: 26),
-        NoticeBanner(
-          title: '安全提示',
-          message:
-              '主密码不可更改；忘记密码将无法恢复。Armor Key 只包含盐与 KDF 参数，'
-              '但仍应与主密码分开保存。应用不会把你的密码写入磁盘或日志。'
-              'macOS 首次读取“桌面/文稿”等受保护目录时可能要求完全磁盘访问权限。',
-          icon: CupertinoIcons.shield,
-          color: AppColors.blue,
-        ),
-        const SizedBox(height: 18),
-        SelectableText(
-          'sidecar: ${widget.controller.runtime?.version ?? '不可用'} · '
-          'app data: ${widget.controller.paths.root}',
-          style: TextStyle(
-            fontFamily: 'Menlo',
-            fontSize: 10.5,
-            color: AppColors.faint,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildForm({required bool isJoin}) {
     final steps = isJoin
         ? const ['选择目录', '密码 / Key', '参数设置', '加入']
@@ -521,52 +485,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const AppMark(size: 40),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                isJoin ? '导入已有工作区' : '新建工作区',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: _busy ? null : _back,
-              icon: const Icon(CupertinoIcons.chevron_back, size: 14),
-              label: Text(
-                _step == 0
-                    ? widget.controller.workspaceSetupMode != null
-                          ? '返回工作区'
-                          : '返回选择'
-                    : '上一步',
-              ),
-            ),
-          ],
+        PageHeader(
+          title: isJoin ? '导入已有工作区' : '新建工作区',
+          trailing: Text(
+            '第 ${_step + 1} 步，共 ${steps.length} 步',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
         ),
         const SizedBox(height: 20),
         _StepHeader(steps: steps, current: _step),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderSoft, width: 0.6),
-            boxShadow: AppColors.isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: AppColors.controlShadow,
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-          ),
+        const SizedBox(height: 24),
+        SectionCard(
+          padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -593,7 +523,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   onCancel: _busy ? _cancel : null,
                 ),
               ],
-              if (!_busy && _error != null && _mode != _Mode.choice) ...[
+              if (!_busy && _error != null && _step == 3) ...[
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -619,7 +549,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _FieldLabel('源目录', '需要备份的本地目录；创建后固定，不能在同一 TargetDir 上更换。'),
+        const _FieldLabel('源目录', '选择要备份的本地文件夹。创建后，源目录将固定。'),
         _PathPicker(
           value: _sourceRoot,
           hint: '选择要备份的源目录',
@@ -628,8 +558,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 20),
         _FieldLabel(
-          'TargetDir',
-          isJoin ? '已有备份目录，必须包含 meta/ 或 data/。' : '空目录，建议放在网盘同步目录中。',
+          '备份目录',
+          isJoin
+              ? '选择已有备份的文件夹，里面应有 meta/ 或 data/。'
+              : '选择空文件夹保存备份，也可以放在网盘同步目录中。',
+          detail: 'TargetDir',
         ),
         _PathPicker(
           value: _targetDir,
@@ -640,7 +573,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (isJoin) ...[
           const SizedBox(height: 16),
           NoticeBanner(
-            message: '加入前请确认 TargetDir 来自可信来源。应用不会在这里重新生成密钥。',
+            message: '加入前请确认备份目录来自可信来源。应用不会在这里重新生成密钥。',
             color: AppColors.blue,
             icon: CupertinoIcons.info,
           ),
@@ -656,10 +589,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (isJoin) ...[
           const _FieldLabel(
             'Armor Key',
-            '从原机器导出，通常以 EIMMORTAL-KEY-V2- 开头；可以粘贴分组版。',
+            '从原设备导出以 EIMMORTAL-KEY-V2- 开头的密钥，支持分组格式。',
           ),
           TextField(
             controller: _armorKey,
+            enableSuggestions: false,
+            autocorrect: false,
             enabled: !_busy,
             minLines: 2,
             maxLines: 5,
@@ -674,14 +609,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 20),
         ],
-        const _FieldLabel('主密码', '至少 12 个字节；只用于解锁，不会保存。'),
+        const _FieldLabel('主密码', '至少 12 个字节。主密码不会保存，遗失后无法恢复数据。'),
         TextField(
           controller: _password,
           enabled: !_busy,
           obscureText: _obscure,
+          enableSuggestions: false,
+          autocorrect: false,
           decoration: InputDecoration(
             hintText: isJoin ? '输入该库的主密码' : '设置主密码',
             suffixIcon: IconButton(
+              tooltip: _obscure ? '显示密码' : '隐藏密码',
               onPressed: () => setState(() => _obscure = !_obscure),
               icon: Icon(
                 _obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
@@ -693,11 +631,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         if (!isJoin) ...[
           const SizedBox(height: 16),
-          const _FieldLabel('确认主密码', '两次输入必须一致；主密码不可更改。'),
+          const _FieldLabel('确认主密码', '请再次输入。主密码设置后无法更改。'),
           TextField(
             controller: _confirm,
             enabled: !_busy,
             obscureText: _obscure,
+            enableSuggestions: false,
+            autocorrect: false,
             decoration: const InputDecoration(hintText: '再次输入主密码'),
           ),
           const SizedBox(height: 16),
@@ -712,21 +652,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '参数设置',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppColors.text,
-          ),
+          isJoin ? '这些参数仅影响本机，之后可在设置中调整。' : '可以直接使用推荐值，之后在设置中调整。',
+          style: Theme.of(context).textTheme.bodyMedium,
         ),
-        const SizedBox(height: 6),
-        Text(
-          isJoin
-              ? '加入后这些参数会写入本地 config.toml，只影响这台机器后续的备份/恢复操作。'
-              : '这些参数会写入本地 config.toml，之后可在“设置”中继续调整。',
-          style: TextStyle(fontSize: 11.5, height: 1.6, color: AppColors.faint),
-        ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 20),
         VaultSettingsForm(
           key: _settingsKey,
           initial: _settings,
@@ -761,7 +690,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const Divider(),
         InfoRow(
-          label: 'TargetDir',
+          label: '备份目录',
           value: _targetDir ?? '—',
           mono: true,
           selectable: true,
@@ -790,9 +719,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 16),
         NoticeBanner(
-          message:
-              '开始后会在本地应用数据目录创建控制平面。失败会自动清理本地控制平面，'
-              '不会删除 TargetDir 中的备份。',
+          message: '应用将创建本地配置。若操作失败，应用会清理本次创建的配置，保留备份文件。',
           color: AppColors.amber,
           icon: CupertinoIcons.exclamationmark_triangle_fill,
         ),
@@ -804,14 +731,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final isLast = _step == 3;
     return Row(
       children: [
-        if (_step > 0)
-          OutlinedButton(
-            onPressed: _busy ? null : _back,
-            child: const Text('上一步'),
+        TextButton.icon(
+          onPressed: _busy ? null : _back,
+          icon: const Icon(CupertinoIcons.chevron_back, size: 14),
+          label: Text(
+            _step == 0
+                ? widget.controller.workspaceSetupMode != null
+                      ? '返回工作区'
+                      : '返回选择'
+                : '上一步',
           ),
+        ),
         const Spacer(),
         if (!isLast)
-          FilledButton(onPressed: _busy ? null : _next, child: const Text('继续'))
+          FilledButton(
+            onPressed: _busy ? null : _next,
+            style: FilledButton.styleFrom(minimumSize: const Size(88, 34)),
+            child: const Text('继续'),
+          )
         else
           FilledButton.icon(
             onPressed: _busy
@@ -841,54 +778,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const AppMark(size: 44),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '库已创建',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.text,
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    '下一步：保存 Armor Key，然后进入应用',
-                    style: TextStyle(fontSize: 12, color: AppColors.faint),
-                  ),
-                ],
-              ),
-            ),
-            StatusPill(
-              label: 'vault.meta 已生成',
-              color: AppColors.success,
-              dense: true,
-            ),
-          ],
+        PageHeader(
+          title: '备份库已创建',
+          trailing: StatusPill(
+            icon: CupertinoIcons.checkmark_circle_fill,
+            label: '密钥已生成',
+            color: AppColors.success,
+          ),
         ),
         const SizedBox(height: 22),
         NoticeBanner(
           title: '先保存 Armor Key',
           message:
-              'Armor Key 是你换机器或重装后恢复数据的唯一凭据。它包含盐与 KDF 参数，'
-              '请与主密码分开存放。关闭此页面后仍可在设置中再次导出，但需要主密码。',
+              '换机或重装时，需要 Armor Key 和主密码才能恢复数据。请分开存放。'
+              '之后可在设置中使用主密码再次导出。',
           color: AppColors.amber,
           icon: CupertinoIcons.lock_shield,
         ),
         const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.borderSoft, width: 0.6),
-          ),
+        SectionCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -958,11 +866,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 18),
         Row(
           children: [
-            Text(
-              '${profile.sourceRoot} → ${profile.targetDir}',
-              style: TextStyle(fontSize: 10.5, color: AppColors.faint),
+            Expanded(
+              child: Text(
+                '${profile.sourceRoot} → ${profile.targetDir}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
-            const Spacer(),
+            const SizedBox(width: 20),
             FilledButton.icon(
               onPressed: _busy || !_keyConfirmed ? null : _activate,
               icon: _busy
@@ -981,41 +891,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const AppMark(size: 44),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '已加入备份库',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.text,
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    'doctor --chain 已通过，可以查看历史或恢复数据。',
-                    style: TextStyle(fontSize: 12, color: AppColors.faint),
-                  ),
-                ],
-              ),
-            ),
-            StatusPill(label: '链校验通过', color: AppColors.success, dense: true),
-          ],
+        PageHeader(
+          title: '已加入备份库',
+          subtitle: '现在可以查看历史记录或恢复文件。',
+          trailing: StatusPill(
+            icon: CupertinoIcons.checkmark_circle_fill,
+            label: '链校验通过',
+            color: AppColors.success,
+          ),
         ),
         const SizedBox(height: 22),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
+        SectionCard(
           child: Column(
             children: [
               InfoRow(
@@ -1026,14 +912,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
               const Divider(),
               InfoRow(
-                label: 'TargetDir',
+                label: '备份目录',
                 value: profile.targetDir,
                 mono: true,
                 selectable: true,
               ),
               const Divider(),
               InfoRow(
-                label: '本地控制平面',
+                label: '本地配置目录',
                 value: profile.vaultDir,
                 mono: true,
                 selectable: true,
@@ -1072,135 +958,48 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-class _ChoiceCard extends StatefulWidget {
-  const _ChoiceCard({
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
     required this.icon,
-    required this.color,
     required this.title,
     required this.description,
-    required this.bullets,
     required this.onTap,
   });
 
   final IconData icon;
-  final Color color;
   final String title;
   final String description;
-  final List<String> bullets;
   final VoidCallback onTap;
 
   @override
-  State<_ChoiceCard> createState() => _ChoiceCardState();
-}
-
-class _ChoiceCardState extends State<_ChoiceCard> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final color = widget.color;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: _hovered ? AppColors.surfaceRaised : AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: _hovered
-                  ? color.withValues(alpha: 0.45)
-                  : AppColors.borderSoft,
-              width: _hovered ? 1.0 : 0.6,
-            ),
-            boxShadow: AppColors.isDark
-                ? null
-                : [
-                    BoxShadow(
-                      color: AppColors.controlShadow,
-                      blurRadius: _hovered ? 10 : 5,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.11),
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
-                    color: color.withValues(alpha: 0.25),
-                    width: 0.6,
-                  ),
-                ),
-                child: Icon(widget.icon, color: color, size: 19),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                widget.title,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                widget.description,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.55,
-                  color: AppColors.muted,
-                ),
-              ),
-              const SizedBox(height: 14),
-              for (final bullet in widget.bullets)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(CupertinoIcons.checkmark, size: 13, color: color),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          bullet,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            height: 1.5,
-                            color: AppColors.faint,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 14),
-              Row(
+    final type = Theme.of(context).textTheme;
+    return MacAction(
+      radius: 10,
+      onPressed: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 17),
+        child: Row(
+          children: [
+            Icon(icon, size: 26, color: AppColors.accent),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '开始',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: color,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(CupertinoIcons.arrow_right, size: 13, color: color),
+                  Text(title, style: type.titleMedium?.copyWith(fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(description, style: type.bodyMedium),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 12),
+            Icon(
+              CupertinoIcons.chevron_forward,
+              size: 16,
+              color: AppColors.faint,
+            ),
+          ],
         ),
       ),
     );
@@ -1218,55 +1017,38 @@ class _StepHeader extends StatelessWidget {
     return Row(
       children: [
         for (var index = 0; index < steps.length; index++) ...[
-          if (index > 0)
-            Expanded(
-              child: Container(
-                height: 1,
-                margin: const EdgeInsets.symmetric(horizontal: 10),
-                color: index <= current ? AppColors.accent : AppColors.border,
-              ),
-            ),
-          Row(
-            children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: index <= current
-                      ? AppColors.accent
-                      : AppColors.surfaceRaised,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: index <= current
-                        ? AppColors.accent
-                        : AppColors.border,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    '${index + 1}',
+          if (index > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              selected: index == current,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    steps[index],
                     style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: index <= current
-                          ? AppColors.onAccent
+                      fontSize: 13,
+                      fontWeight: index == current
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: index == current
+                          ? AppColors.accent
                           : AppColors.faint,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 9),
+                  Container(
+                    height: 3,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(2),
+                      color: index <= current
+                          ? AppColors.accent
+                          : AppColors.border,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Text(
-                steps[index],
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: index == current
-                      ? FontWeight.w600
-                      : FontWeight.w400,
-                  color: index <= current ? AppColors.text : AppColors.faint,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ],
@@ -1275,7 +1057,9 @@ class _StepHeader extends StatelessWidget {
 }
 
 class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.label, this.help);
+  const _FieldLabel(this.label, this.help, {this.detail});
+
+  final String? detail;
 
   final String label;
   final String help;
@@ -1287,16 +1071,17 @@ class _FieldLabel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.text,
-            ),
+          Row(
+            children: [
+              Text(label, style: Theme.of(context).textTheme.titleMedium),
+              if (detail != null) ...[
+                const SizedBox(width: 8),
+                Text(detail!, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ],
           ),
           const SizedBox(height: 3),
-          Text(help, style: TextStyle(fontSize: 11, color: AppColors.faint)),
+          Text(help, style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );
@@ -1318,39 +1103,44 @@ class _PathPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceRaised,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            value == null ? CupertinoIcons.folder : CupertinoIcons.folder_fill,
-            size: 15.5,
-            color: value == null ? AppColors.faint : AppColors.accent,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              value ?? hint,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: value == null ? null : 'Menlo',
-                fontSize: value == null ? 12 : 11.5,
-                color: value == null ? AppColors.faint : AppColors.text,
+    return MacAction(
+      background: AppColors.surfaceRaised,
+      onPressed: enabled ? onPick : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        child: Row(
+          children: [
+            Icon(
+              value == null
+                  ? CupertinoIcons.folder
+                  : CupertinoIcons.folder_fill,
+              size: 15.5,
+              color: value == null ? AppColors.faint : AppColors.accent,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                value ?? hint,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: value == null ? null : 'Menlo',
+                  fontSize: value == null ? 13 : 12,
+                  color: value == null ? AppColors.faint : AppColors.text,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          TextButton(
-            onPressed: enabled ? onPick : null,
-            child: const Text('选择…'),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Text(
+              '选择…',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: enabled ? AppColors.accent : AppColors.faint,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

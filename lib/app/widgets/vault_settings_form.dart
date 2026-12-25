@@ -12,12 +12,14 @@ class VaultSettingsForm extends StatefulWidget {
   const VaultSettingsForm({
     required this.initial,
     required this.onChanged,
+    this.title = '普通参数',
     this.enabled = true,
     this.showAdvanced = true,
     super.key,
   });
 
   final VaultSettings initial;
+  final String title;
   final ValueChanged<VaultSettings> onChanged;
   final bool enabled;
   final bool showAdvanced;
@@ -167,12 +169,11 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
         Row(
           children: [
             Expanded(
-              child: Text(
-                '普通参数',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  widget.title,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
             ),
@@ -182,12 +183,7 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
             ),
           ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          '影响每次备份的默认行为；修改后写入本地 config.toml，下次命令生效。',
-          style: TextStyle(fontSize: 11, height: 1.5, color: AppColors.faint),
-        ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         LayoutBuilder(
           builder: (context, constraints) {
             final twoColumns = constraints.maxWidth >= 620;
@@ -196,7 +192,7 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
               enabled: widget.enabled,
               label: '单次备份上限',
               suffix: 'MiB',
-              helper: '默认 50 GB（51200 MiB）；达到上限会截断本次提交',
+              helper: '默认 50 GiB。达到上限时，本次提交会截断。',
             );
             final compression = _SliderField(
               label: '压缩级别',
@@ -216,43 +212,48 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: session),
-                const SizedBox(width: 14),
+                const SizedBox(width: 24),
                 Expanded(child: compression),
               ],
             );
           },
         ),
+        const SizedBox(height: 14),
+        const Divider(),
         const SizedBox(height: 16),
-        Text('扫描模式', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 8),
-        MacSegmentedControl<String>(
-          value: _scanMode,
-          enabled: widget.enabled,
-          items: const [
-            MacSegmentedItem(
-              value: 'fast',
-              label: '快速',
-              icon: CupertinoIcons.bolt,
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('扫描模式', style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 3),
+                  Text(
+                    _scanMode == 'strict'
+                        ? '逐个读取文件并计算哈希，耗时较长。'
+                        : '根据修改时间和文件大小判断变化。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
-            MacSegmentedItem(
-              value: 'strict',
-              label: '严格',
-              icon: CupertinoIcons.checkmark_seal,
+            const SizedBox(width: 16),
+            MacSegmentedControl<String>(
+              value: _scanMode,
+              enabled: widget.enabled,
+              items: const [
+                MacSegmentedItem(value: 'fast', label: '快速'),
+                MacSegmentedItem(value: 'strict', label: '严格'),
+              ],
+              onChanged: (next) {
+                setState(() => _scanMode = next);
+                _emit();
+              },
             ),
           ],
-          onChanged: (next) {
-            setState(() => _scanMode = next);
-            _emit();
-          },
         ),
-        const SizedBox(height: 6),
-        Text(
-          _scanMode == 'strict'
-              ? '每次备份都会读取并 hash 全部文件，慢但不怕 mtime 被篡改。'
-              : '默认。用 mtime + size 判断变化，速度更快。',
-          style: TextStyle(fontSize: 10.5, height: 1.5, color: AppColors.faint),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 22),
         TextField(
           controller: _exclude,
           enabled: widget.enabled,
@@ -261,13 +262,14 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
           style: const TextStyle(
             fontFamily: 'Menlo',
             fontFamilyFallback: ['Consolas', 'Courier New'],
-            fontSize: 11.5,
+            fontSize: 12,
             height: 1.5,
           ),
           decoration: const InputDecoration(
             labelText: '排除规则（每行一条 glob，相对源目录）',
             hintText: '*.tmp\nnode_modules/**\n.DS_Store',
-            helperText: '空列表表示不排除；以 # 开头的行不会被当成注释，请直接删掉',
+            helperText: '留空时备份所有文件。以 # 开头的行也会作为规则生效。',
+            helperMaxLines: 2,
           ),
         ),
         if (_error != null) ...[
@@ -280,42 +282,17 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
           ),
         ],
         if (widget.showAdvanced) ...[
-          const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.surfaceRaised.withValues(
-                alpha: AppColors.isDark ? 0.55 : 0.75,
-              ),
-              borderRadius: BorderRadius.circular(8.5),
-              border: Border.all(color: AppColors.borderSoft, width: 0.6),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: ExpansionTile(
-              shape: const Border(),
-              collapsedShape: const Border(),
-              backgroundColor: Colors.transparent,
-              collapsedBackgroundColor: Colors.transparent,
-              tilePadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 2,
-              ),
-              childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-              iconColor: AppColors.muted,
-              collapsedIconColor: AppColors.muted,
-              title: Text(
-                '高级参数',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-              subtitle: Text(
-                'pack/slice 尺寸、暂存目录、xattr 与硬链接策略；不了解时保持默认',
-                style: TextStyle(fontSize: 10.5, color: AppColors.faint),
-              ),
-              children: _buildAdvanced(context),
-            ),
+          const SizedBox(height: 18),
+          const Divider(),
+          ExpansionTile(
+            minTileHeight: 46,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            tilePadding: EdgeInsets.zero,
+            iconColor: AppColors.muted,
+            collapsedIconColor: AppColors.muted,
+            title: Text('高级参数', style: Theme.of(context).textTheme.labelLarge),
+            children: _buildAdvanced(context),
           ),
         ],
       ],
@@ -324,96 +301,79 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
 
   List<Widget> _buildAdvanced(BuildContext context) {
     return [
-      const SizedBox(height: 4),
       NoticeBanner(
-        title: '结构参数只影响后续备份',
-        message:
-            'pack/slice/small_file 会被记入每次提交的参数快照；已有快照仍可读取。'
-            '调小 pack 会让同步/重传粒度更细，但 pack 数量更多。',
-        color: AppColors.amber,
-        icon: CupertinoIcons.exclamationmark_triangle_fill,
+        title: '存储设置只影响后续备份',
+        message: '已有快照仍可读取。调小 pack 后，每次同步或重传的数据更少，但文件数量会增加。',
+        color: AppColors.muted,
+        icon: CupertinoIcons.info,
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: 20),
       LayoutBuilder(
         builder: (context, constraints) {
-          final two = constraints.maxWidth >= 620;
+          const gap = 16.0;
+          final columns = constraints.maxWidth >= 660
+              ? 3
+              : constraints.maxWidth >= 440
+              ? 2
+              : 1;
+          final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
           final fields = [
             _NumberField(
               controller: _pack,
               enabled: widget.enabled,
               label: 'pack 上限',
               suffix: 'MiB',
-              helper: '单个 pack 文件上限',
+              helper: '单个 pack 文件的最大容量',
             ),
             _NumberField(
               controller: _slice,
               enabled: widget.enabled,
               label: 'slice 上限',
               suffix: 'MiB',
-              helper: '1..64，随机读取粒度',
+              helper: '1–64 MiB，决定随机读取粒度',
             ),
             _NumberField(
               controller: _small,
               enabled: widget.enabled,
               label: '小文件阈值',
               suffix: 'MiB',
-              helper: '不超过此值整文件进 pack',
+              helper: '小于或等于此值时整文件打包',
             ),
             _NumberField(
               controller: _minCompress,
               enabled: widget.enabled,
               label: '最小压缩阈值',
               suffix: 'KiB',
-              helper: '0..1024，小切片不压缩',
+              helper: '0–1024 KiB，小于此值时不压缩',
             ),
             _NumberField(
               controller: _sparse,
               enabled: widget.enabled,
               label: '稀疏文件上限',
               suffix: 'MiB',
-              helper: '0 表示遇到稀疏文件即报错',
+              helper: '设为 0 时遇到稀疏文件即报错',
             ),
           ];
-          if (!two) {
-            return Column(
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: gap,
+              runSpacing: 18,
               children: [
-                for (var index = 0; index < fields.length; index++) ...[
-                  if (index > 0) const SizedBox(height: 12),
-                  fields[index],
-                ],
+                for (final field in fields)
+                  SizedBox(width: width, child: field),
               ],
-            );
-          }
-          return Column(
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: fields[0]),
-                  const SizedBox(width: 12),
-                  Expanded(child: fields[1]),
-                  const SizedBox(width: 12),
-                  Expanded(child: fields[2]),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: fields[3]),
-                  const SizedBox(width: 12),
-                  Expanded(child: fields[4]),
-                  const Spacer(),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '约束：slice + 50B、small_file + 50B 都必须 ≤ pack。',
-                style: TextStyle(fontSize: 10.5, color: AppColors.faint),
-              ),
-            ],
+            ),
           );
         },
+      ),
+      const SizedBox(height: 10),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'slice 上限和小文件阈值均须比 pack 上限至少小 50 字节。',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ),
       const SizedBox(height: 16),
       Row(
@@ -426,12 +386,13 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
               style: const TextStyle(
                 fontFamily: 'Menlo',
                 fontFamilyFallback: ['Consolas', 'Courier New'],
-                fontSize: 11.5,
+                fontSize: 12,
               ),
               decoration: const InputDecoration(
                 labelText: '暂存目录（可选）',
-                hintText: '留空 = <TargetDir>.tmp',
-                helperText: '必须与 TargetDir 同卷，且不在同步范围内',
+                hintText: '默认使用 <TargetDir>.tmp',
+                helperText: '必须与备份目录位于同一卷，且在同步范围外。',
+                helperMaxLines: 2,
               ),
             ),
           ),
@@ -443,8 +404,7 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
         ],
       ),
       const SizedBox(height: 14),
-      SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
+      MacSwitchRow(
         value: _ignoreXattr,
         onChanged: widget.enabled
             ? (value) {
@@ -452,10 +412,13 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
                 _emit();
               }
             : null,
-        title: const Text('忽略 xattr / ACL', style: TextStyle(fontSize: 12.5)),
-        subtitle: const Text(
-          'macOS 建议开启；关闭后带扩展属性的文件可能以 E21 失败',
-          style: TextStyle(fontSize: 10.5),
+        title: Text(
+          '忽略 xattr / ACL',
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        subtitle: Text(
+          '扩展属性和 ACL 无法还原。关闭此选项后，检测到扩展属性时会停止备份（E21）。',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ),
       const SizedBox(height: 10),
@@ -465,13 +428,15 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
           final hardlinks = DropdownButtonFormField<String>(
             key: ValueKey('hardlinks-$_hardlinks'),
             initialValue: _hardlinks,
+            icon: const Icon(CupertinoIcons.chevron_up_chevron_down, size: 14),
+            style: Theme.of(context).textTheme.bodyLarge,
             decoration: const InputDecoration(
               labelText: '硬链接',
-              helperText: 'error 保留语义；split 接受拆分降级',
+              helperText: '拆分备份会丢失硬链接关系。',
             ),
             items: const [
-              DropdownMenuItem(value: 'error', child: Text('error · 报错')),
-              DropdownMenuItem(value: 'split', child: Text('split · 拆分备份')),
+              DropdownMenuItem(value: 'error', child: Text('报错')),
+              DropdownMenuItem(value: 'split', child: Text('拆分备份')),
             ],
             onChanged: widget.enabled
                 ? (value) {
@@ -483,14 +448,13 @@ class VaultSettingsFormState extends State<VaultSettingsForm> {
           final onChange = DropdownButtonFormField<String>(
             key: ValueKey('onchange-$_onChange'),
             initialValue: _onChange,
-            decoration: const InputDecoration(
-              labelText: '读取中源文件变化',
-              helperText: 'retry / skip / fail',
-            ),
+            icon: const Icon(CupertinoIcons.chevron_up_chevron_down, size: 14),
+            style: Theme.of(context).textTheme.bodyLarge,
+            decoration: const InputDecoration(labelText: '读取中源文件变化'),
             items: const [
-              DropdownMenuItem(value: 'retry', child: Text('retry · 重试')),
-              DropdownMenuItem(value: 'skip', child: Text('skip · 跳过并报告')),
-              DropdownMenuItem(value: 'fail', child: Text('fail · 整次失败')),
+              DropdownMenuItem(value: 'retry', child: Text('重试')),
+              DropdownMenuItem(value: 'skip', child: Text('跳过并报告')),
+              DropdownMenuItem(value: 'fail', child: Text('整次失败')),
             ],
             onChanged: widget.enabled
                 ? (value) {
@@ -539,11 +503,7 @@ class _NumberField extends StatelessWidget {
       controller: controller,
       enabled: enabled,
       keyboardType: TextInputType.number,
-      style: const TextStyle(
-        fontFamily: 'Menlo',
-        fontFamilyFallback: ['Consolas', 'Courier New'],
-        fontSize: 12,
-      ),
+      style: Theme.of(context).textTheme.bodyLarge,
       decoration: InputDecoration(
         labelText: label,
         suffixText: suffix,
@@ -574,19 +534,9 @@ class _SliderField extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label,
-              style: TextStyle(fontSize: 12.5, color: AppColors.text),
-            ),
+            Text(label, style: Theme.of(context).textTheme.labelLarge),
             const Spacer(),
-            Text(
-              'zstd $value',
-              style: TextStyle(
-                fontFamily: 'Menlo',
-                fontSize: 11.5,
-                color: AppColors.accent,
-              ),
-            ),
+            Text('zstd $value', style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
         Slider(
@@ -598,8 +548,8 @@ class _SliderField extends StatelessWidget {
           onChanged: enabled ? (next) => onChanged(next.round()) : null,
         ),
         Text(
-          '1 最快 / 5 均衡 / 19 长期归档',
-          style: TextStyle(fontSize: 10, color: AppColors.faint),
+          '1 最快　5 均衡　19 适合长期归档',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     );

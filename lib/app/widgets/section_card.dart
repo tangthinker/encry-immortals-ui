@@ -19,41 +19,26 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? 8 : 10,
-        vertical: dense ? 3 : 4.5,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.11),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.24), width: 0.6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: dense ? 11 : 12.5, color: color),
-            const SizedBox(width: 5),
-          ] else ...[
-            Container(
-              width: dense ? 5 : 5.5,
-              height: dense ? 5 : 5.5,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: dense ? 11 : 11.5,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.1,
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null)
+          Icon(icon, size: dense ? 13 : 15, color: color)
+        else
+          DecoratedBox(
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: const SizedBox.square(dimension: 6),
           ),
-        ],
-      ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: dense ? 11.5 : 12.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -64,7 +49,7 @@ class SectionCard extends StatelessWidget {
     this.title,
     this.subtitle,
     this.trailing,
-    this.padding = const EdgeInsets.all(18),
+    this.padding = const EdgeInsets.all(20),
     this.accent,
     super.key,
   });
@@ -78,55 +63,36 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor =
-        accent?.withValues(alpha: 0.35) ?? AppColors.borderSoft;
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: borderColor,
-          width: accent != null ? 0.9 : 0.6,
+    final type = Theme.of(context).textTheme;
+    return Material(
+      color: AppColors.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: accent?.withValues(alpha: 0.32) ?? AppColors.borderSoft,
+          width: 0.7,
         ),
-        boxShadow: AppColors.isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: AppColors.controlShadow,
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                padding.left,
-                padding.top - 2,
-                padding.right,
-                subtitle == null ? 11 : 8,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+      child: Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null) ...[
+              Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          title!,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontSize: 13.5),
+                        Semantics(
+                          header: true,
+                          child: Text(title!, style: type.titleMedium),
                         ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle!,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
+                        if (subtitle?.isNotEmpty == true) ...[
+                          const SizedBox(height: 4),
+                          Text(subtitle!, style: type.bodySmall),
                         ],
                       ],
                     ),
@@ -137,24 +103,11 @@ class SectionCard extends StatelessWidget {
                   ],
                 ],
               ),
-            ),
-          if (title != null)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: padding.left),
-              child: const Divider(height: 1),
-            ),
-          Padding(
-            padding: title == null
-                ? padding
-                : EdgeInsets.fromLTRB(
-                    padding.left,
-                    padding.top - 2,
-                    padding.right,
-                    padding.bottom,
-                  ),
-            child: child,
-          ),
-        ],
+              const SizedBox(height: 16),
+            ],
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -182,12 +135,14 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontSize: 12.5,
+    final style = Theme.of(context).textTheme.bodyLarge!.copyWith(
+      fontSize: mono ? 12 : 13,
       height: 1.5,
-      color: valueColor ?? AppColors.text,
-      fontFamily: mono ? _monoFamily() : null,
-      fontFamilyFallback: mono ? const ['Menlo', 'Consolas', 'Courier New'] : null,
+      color: valueColor,
+      fontFamily: mono ? 'Menlo' : null,
+      fontFamilyFallback: mono
+          ? const ['Menlo', 'Consolas', 'Courier New']
+          : null,
     );
     final valueWidget = selectable
         ? SelectableText(value, style: style)
@@ -199,7 +154,7 @@ class InfoRow extends StatelessWidget {
           );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -228,10 +183,6 @@ class InfoRow extends StatelessWidget {
       ),
     );
   }
-
-  static String _monoFamily() {
-    return 'Menlo';
-  }
 }
 
 class KeyValueChip extends StatelessWidget {
@@ -252,16 +203,12 @@ class KeyValueChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.surfaceRaised,
-        borderRadius: BorderRadius.circular(6.5),
-        border: Border.all(color: AppColors.borderSoft, width: 0.6),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 11, color: AppColors.faint),
-          ),
+          Text(label, style: TextStyle(fontSize: 11, color: AppColors.faint)),
           const SizedBox(width: 8),
           Text(
             value,
@@ -297,14 +244,10 @@ class NoticeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveColor = color ?? AppColors.amber;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
       decoration: BoxDecoration(
-        color: effectiveColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: effectiveColor.withValues(alpha: 0.24),
-          width: 0.6,
-        ),
+        color: effectiveColor.withValues(alpha: AppColors.isDark ? 0.1 : 0.065),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,11 +274,8 @@ class NoticeBanner extends StatelessWidget {
                 ],
                 Text(
                   message,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: AppColors.muted,
-                  ),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontSize: 12),
                 ),
               ],
             ),
@@ -368,25 +308,18 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 28, color: AppColors.faint),
+          Icon(icon, size: 34, color: AppColors.faint),
           const SizedBox(height: 12),
           Text(
             title,
-            style:  TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppColors.text,
-            ),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style:  TextStyle(
-              fontSize: 12,
-              height: 1.6,
-              color: AppColors.faint,
-            ),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           if (action != null) ...[const SizedBox(height: 16), action!],
         ],

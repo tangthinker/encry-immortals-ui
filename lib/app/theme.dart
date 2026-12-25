@@ -61,19 +61,19 @@ class _AppPalette {
 
 const _darkPalette = _AppPalette(
   brightness: Brightness.dark,
-  background: Color(0xFF1E1E20),
-  surface: Color(0xFF262629),
-  surfaceRaised: Color(0xFF2F2F33),
-  sidebar: Color(0xFF222225),
-  toolbar: Color(0xFF252528),
-  controlSurface: Color(0xFF36363A),
+  background: Color(0xFF1B1B1D),
+  surface: Color(0xFF262628),
+  surfaceRaised: Color(0xFF303033),
+  sidebar: Color(0xFF212123),
+  toolbar: Color(0xFF1B1B1D),
+  controlSurface: Color(0xFF414145),
   controlShadow: Color(0x38000000),
-  border: Color(0xFF3E3E44),
-  borderSoft: Color(0xFF323237),
-  text: Color(0xFFF5F5F7),
-  muted: Color(0xFFB5B5BC),
+  border: Color(0xFF49494E),
+  borderSoft: Color(0xFF38383C),
+  text: Color(0xFFF6F6F8),
+  muted: Color(0xFFBCBCC2),
   faint: Color(0xFFA2A2AA),
-  accent: Color(0xFF54A3FF),
+  accent: Color(0xFF68AFFF),
   accentDeep: Color(0xFF3489F0),
   onAccent: Color(0xFF081426),
   success: Color(0xFF4BD179),
@@ -88,25 +88,25 @@ const _darkPalette = _AppPalette(
 
 const _lightPalette = _AppPalette(
   brightness: Brightness.light,
-  background: Color(0xFFF5F5F7),
+  background: Color(0xFFF6F6F8),
   surface: Color(0xFFFFFFFF),
-  surfaceRaised: Color(0xFFEFEFF2),
-  sidebar: Color(0xFFEBEBED),
-  toolbar: Color(0xFFF7F7F9),
+  surfaceRaised: Color(0xFFF0F1F5),
+  sidebar: Color(0xFFEDEEF2),
+  toolbar: Color(0xFFF6F6F8),
   controlSurface: Color(0xFFFFFFFF),
   controlShadow: Color(0x12000000),
-  border: Color(0xFFD2D2D7),
-  borderSoft: Color(0xFFE4E4E8),
+  border: Color(0xFFD5D6DB),
+  borderSoft: Color(0xFFE3E4E9),
   text: Color(0xFF1D1D1F),
-  muted: Color(0xFF515154),
-  faint: Color(0xFF5F5F64),
-  accent: Color(0xFF005CC8),
-  accentDeep: Color(0xFF0049A3),
+  muted: Color(0xFF52545A),
+  faint: Color(0xFF666A73),
+  accent: Color(0xFF0068D9),
+  accentDeep: Color(0xFF0054BA),
   onAccent: Color(0xFFFFFFFF),
-  success: Color(0xFF167230),
-  blue: Color(0xFF005CC8),
-  amber: Color(0xFF945000),
-  danger: Color(0xFFC42626),
+  success: Color(0xFF137740),
+  blue: Color(0xFF0068D9),
+  amber: Color(0xFFA85500),
+  danger: Color(0xFFC42D26),
   violet: Color(0xFF6E3BC2),
   logBackground: Color(0xFFFAFAFC),
   warningSurface: Color(0xFFFFF5E5),
@@ -114,7 +114,7 @@ const _lightPalette = _AppPalette(
 );
 
 abstract final class AppColors {
-  static _AppPalette _palette = _darkPalette;
+  static _AppPalette _palette = _lightPalette;
 
   static void apply(Brightness brightness) {
     _palette = brightness == Brightness.dark ? _darkPalette : _lightPalette;
@@ -164,6 +164,12 @@ ThemeData buildAppTheme() {
     onSecondary: AppColors.onAccent,
     surface: AppColors.surface,
     onSurface: AppColors.text,
+    onSurfaceVariant: AppColors.muted,
+    surfaceContainerHighest: AppColors.surfaceRaised,
+    primaryContainer: AppColors.accent.withValues(alpha: 0.1),
+    onPrimaryContainer: AppColors.accent,
+    outlineVariant: AppColors.borderSoft,
+    surfaceTint: Colors.transparent,
     error: AppColors.danger,
     onError: AppColors.onAccent,
     outline: AppColors.border,
@@ -172,13 +178,17 @@ ThemeData buildAppTheme() {
   final fieldFill = AppColors.isDark
       ? const Color(0xFF1A1A1D)
       : const Color(0xFFFFFFFF);
+  const radius = BorderRadius.all(Radius.circular(8));
   final inputBorder = OutlineInputBorder(
-    borderRadius: const BorderRadius.all(Radius.circular(6.5)),
+    borderRadius: radius,
     borderSide: BorderSide(color: AppColors.border, width: 0.8),
   );
 
   return ThemeData(
     useMaterial3: true,
+    fontFamilyFallback: uiFontFallback,
+    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.standard,
     brightness: AppColors.brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
@@ -187,6 +197,12 @@ ThemeData buildAppTheme() {
     highlightColor: AppColors.text.withValues(alpha: 0.05),
     hoverColor: AppColors.text.withValues(alpha: 0.045),
     focusColor: AppColors.accent.withValues(alpha: 0.22),
+    listTileTheme: ListTileThemeData(
+      iconColor: AppColors.muted,
+      textColor: AppColors.text,
+      minLeadingWidth: 20,
+      horizontalTitleGap: 10,
+    ),
     cupertinoOverrideTheme: CupertinoThemeData(
       brightness: AppColors.brightness,
       primaryColor: AppColors.accent,
@@ -195,7 +211,7 @@ ThemeData buildAppTheme() {
     ),
     textTheme: TextTheme(
       displaySmall: TextStyle(
-        fontSize: 28,
+        fontSize: 30,
         height: 1.15,
         fontWeight: FontWeight.w600,
         color: AppColors.text,
@@ -203,7 +219,7 @@ ThemeData buildAppTheme() {
         fontFamilyFallback: uiFontFallback,
       ),
       headlineSmall: TextStyle(
-        fontSize: 20,
+        fontSize: 24,
         height: 1.25,
         fontWeight: FontWeight.w600,
         color: AppColors.text,
@@ -211,14 +227,14 @@ ThemeData buildAppTheme() {
         fontFamilyFallback: uiFontFallback,
       ),
       titleMedium: TextStyle(
-        fontSize: 13.5,
+        fontSize: 14,
         fontWeight: FontWeight.w600,
         color: AppColors.text,
         fontFamilyFallback: uiFontFallback,
       ),
       bodyLarge: TextStyle(
-        fontSize: 13.5,
-        height: 1.55,
+        fontSize: 14,
+        height: 1.5,
         color: AppColors.text,
         fontFamilyFallback: uiFontFallback,
       ),
@@ -229,17 +245,22 @@ ThemeData buildAppTheme() {
         fontFamilyFallback: uiFontFallback,
       ),
       bodySmall: TextStyle(
-        fontSize: 11.5,
+        fontSize: 12,
         height: 1.45,
         color: AppColors.faint,
         fontFamilyFallback: uiFontFallback,
       ),
       labelLarge: TextStyle(
-        fontSize: 12.5,
+        fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppColors.text,
         fontFamilyFallback: uiFontFallback,
       ),
+    ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: AppColors.accent,
+      selectionColor: AppColors.accent.withValues(alpha: 0.2),
+      selectionHandleColor: AppColors.accent,
     ),
     dividerTheme: DividerThemeData(
       color: AppColors.borderSoft,
@@ -253,37 +274,37 @@ ThemeData buildAppTheme() {
       border: inputBorder,
       enabledBorder: inputBorder,
       disabledBorder: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(6.5)),
+        borderRadius: radius,
         borderSide: BorderSide(color: AppColors.borderSoft, width: 0.8),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(6.5)),
+        borderRadius: radius,
         borderSide: BorderSide(color: AppColors.accent, width: 1.8),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(6.5)),
+        borderRadius: radius,
         borderSide: BorderSide(color: AppColors.danger, width: 0.9),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(6.5)),
+        borderRadius: radius,
         borderSide: BorderSide(color: AppColors.danger, width: 1.8),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       hintStyle: TextStyle(color: AppColors.faint, fontSize: 12.5),
       labelStyle: TextStyle(color: AppColors.muted, fontSize: 12.5),
-      helperStyle: TextStyle(color: AppColors.faint, fontSize: 11),
-      errorStyle: TextStyle(color: AppColors.danger, fontSize: 11),
+      helperStyle: TextStyle(color: AppColors.faint, fontSize: 12),
+      errorStyle: TextStyle(color: AppColors.danger, fontSize: 12),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.accent,
         foregroundColor: AppColors.onAccent,
         elevation: 0,
-        minimumSize: const Size(0, 32),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.5)),
+        minimumSize: const Size(0, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        shape: const RoundedRectangleBorder(borderRadius: radius),
         textStyle: const TextStyle(
-          fontSize: 12.5,
+          fontSize: 13,
           fontWeight: FontWeight.w500,
           fontFamilyFallback: uiFontFallback,
         ),
@@ -294,12 +315,12 @@ ThemeData buildAppTheme() {
         backgroundColor: AppColors.controlSurface,
         foregroundColor: AppColors.text,
         elevation: 0,
-        minimumSize: const Size(0, 32),
+        minimumSize: const Size(0, 34),
         side: BorderSide(color: AppColors.border, width: 0.8),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.5)),
+        shape: const RoundedRectangleBorder(borderRadius: radius),
         textStyle: const TextStyle(
-          fontSize: 12.5,
+          fontSize: 13,
           fontWeight: FontWeight.w500,
           fontFamilyFallback: uiFontFallback,
         ),
@@ -308,11 +329,11 @@ ThemeData buildAppTheme() {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: AppColors.accent,
-        minimumSize: const Size(0, 28),
+        minimumSize: const Size(0, 32),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        shape: const RoundedRectangleBorder(borderRadius: radius),
         textStyle: const TextStyle(
-          fontSize: 12.5,
+          fontSize: 13,
           fontWeight: FontWeight.w500,
           fontFamilyFallback: uiFontFallback,
         ),
@@ -320,29 +341,32 @@ ThemeData buildAppTheme() {
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
-        minimumSize: const Size(28, 28),
+        minimumSize: const Size(30, 30),
         padding: const EdgeInsets.all(5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        shape: const RoundedRectangleBorder(borderRadius: radius),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: AppColors.surface,
+      barrierColor: AppColors.isDark
+          ? const Color(0x66000000)
+          : const Color(0x330D1421),
       surfaceTintColor: Colors.transparent,
       elevation: 18,
       shadowColor: const Color(0x38000000),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: AppColors.border, width: 0.8),
       ),
       titleTextStyle: TextStyle(
-        fontSize: 15,
+        fontSize: 17,
         fontWeight: FontWeight.w600,
         color: AppColors.text,
         fontFamilyFallback: uiFontFallback,
       ),
       contentTextStyle: TextStyle(
-        fontSize: 12.5,
-        height: 1.55,
+        fontSize: 13,
+        height: 1.5,
         color: AppColors.muted,
         fontFamilyFallback: uiFontFallback,
       ),
@@ -357,7 +381,7 @@ ThemeData buildAppTheme() {
         side: BorderSide(color: AppColors.border, width: 0.8),
       ),
       textStyle: TextStyle(
-        fontSize: 12.5,
+        fontSize: 13,
         color: AppColors.text,
         fontFamilyFallback: uiFontFallback,
       ),
@@ -452,7 +476,7 @@ ThemeData buildAppTheme() {
       ),
       textStyle: TextStyle(
         color: AppColors.text,
-        fontSize: 11.5,
+        fontSize: 12,
         fontFamilyFallback: uiFontFallback,
       ),
     ),

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
-
+/// Keep the page's primary action aligned with its title, even with no caption.
 class PageHeader extends StatelessWidget {
   const PageHeader({
     required this.title,
-    required this.subtitle,
+    this.subtitle = '',
     this.trailing,
     this.leading,
     super.key,
@@ -18,33 +17,22 @@ class PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final type = Theme.of(context).textTheme;
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         if (leading != null) ...[leading!, const SizedBox(width: 14)],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 20,
-                  height: 1.25,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.3,
-                  color: AppColors.text,
-                ),
+              Semantics(
+                header: true,
+                child: Text(title, style: type.headlineSmall),
               ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.45,
-                  color: AppColors.faint,
-                ),
-              ),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Text(subtitle, style: type.bodyMedium),
+              ],
             ],
           ),
         ),

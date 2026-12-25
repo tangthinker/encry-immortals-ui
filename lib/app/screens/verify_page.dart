@@ -23,6 +23,7 @@ class VerifyPage extends StatefulWidget {
 class _VerifyPageState extends State<VerifyPage> {
   final TextEditingController _sample = TextEditingController(text: '10');
   bool _deep = false;
+  bool _invalidSample = false;
   bool _runningVerify = false;
   bool _runningDoctor = false;
   VerifySummary? _verify;
@@ -43,10 +44,11 @@ class _VerifyPageState extends State<VerifyPage> {
     if (session == null || _runningVerify) return;
     final sample = int.tryParse(_sample.text.trim());
     if (sample == null || sample < 1 || sample > 10000) {
-      setState(() => _verifyError = '抽样数量必须是 1..10000 的整数。');
+      setState(() => _invalidSample = true);
       return;
     }
     setState(() {
+      _invalidSample = false;
       _runningVerify = true;
       _verifyError = null;
       _verifyExit = null;
@@ -61,9 +63,11 @@ class _VerifyPageState extends State<VerifyPage> {
       setState(() {
         _runningVerify = false;
         _verify = summary;
-        if (!result.isSuccess || summary == null) {
+        if (!result.isSuccess) {
           _verifyExit = result.exit;
           _verifyError = _messageFor(result);
+        } else if (summary == null) {
+          _verifyError = '无法读取校验结果，请重试。';
         }
       });
     } catch (error) {
@@ -87,7 +91,8 @@ class _VerifyPageState extends State<VerifyPage> {
     try {
       final result = await session.doctor(chain: true);
       if (!mounted) return;
-      final checks = result.jsonList
+      final checks =
+          result.jsonList
               ?.map((item) => DoctorCheck.fromJson(asJsonMap(item)))
               .toList() ??
           const <DoctorCheck>[];
@@ -95,9 +100,13 @@ class _VerifyPageState extends State<VerifyPage> {
       setState(() {
         _runningDoctor = false;
         _checks = checks;
-        if (!result.isSuccess || failed) {
+        if (!result.isSuccess) {
           _doctorExit = result.exit;
           _doctorError = _messageFor(result);
+        } else if (failed) {
+          _doctorError = '部分检查未通过，请查看下方的失败项目。';
+        } else if (checks.isEmpty) {
+          _doctorError = '未返回自检结果，请重试。';
         }
       });
     } catch (error) {
@@ -112,89 +121,154 @@ class _VerifyPageState extends State<VerifyPage> {
   String _messageFor(CoreResult result) {
     final summary = result.errorSummary;
     final extra = summary == result.exit.label ? '' : '\n$summary';
-    return '${result.exit.label}（exit ${result.exitCode}）· '
-        '${result.exit.guidance}$extra';
+    return '${result.exit.guidance}（退出码 ${result.exitCode}）$extra';
+  }
+
+  Widget _sampleRow(BuildContext context, bool busy) {
+    final text = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('抽样数量', style: text.bodyLarge),
+              const SizedBox(height: 2),
+              Semantics(
+                liveRegion: _invalidSample,
+                child: Text(
+                  _invalidSample
+                      ? '请输入 1 到 10000 之间的整数。'
+                      : '抽取 1 到 10000 个数据包检查内容。',
+                  style: _invalidSample
+                      ? text.bodySmall?.copyWith(color: AppColors.danger)
+                      : text.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        SizedBox(
+          width: 102,
+          child: Semantics(
+            label: '抽样数量',
+            child: TextField(
+              controller: _sample,
+              enabled: !busy,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.end,
+              style: text.bodyLarge,
+              onChanged: (_) {
+                if (_invalidSample) {
+                  setState(() => _invalidSample = false);
+                }
+              },
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final busy = _runningVerify || _runningDoctor || widget.controller.queue.isBusy;
+    final busy =
+        _runningVerify || _runningDoctor || widget.controller.queue.isBusy;
+    final text = Theme.of(context).textTheme;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 44),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1020),
+          constraints: const BoxConstraints(maxWidth: 960),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PageHeader(
-                title: '校验',
-                subtitle: 'verify 检查数据完整性；doctor --chain 检查链、锚点与不变量',
-                trailing: StatusPill(
-                  label: busy ? '运行中' : '空闲',
-                  color: busy ? AppColors.blue : AppColors.faint,
-                  dense: true,
+              const PageHeader(title: '校验', subtitle: '检查本地备份数据与提交记录。'),
+              const SizedBox(height: 18),
+              SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _CheckHeader(
+                      icon: CupertinoIcons.checkmark_shield,
+                      title: '完整性校验',
+                      detail: '检查数据包是否缺失、大小不符或内容损坏。',
+                      action: Tooltip(
+                        message: 'verify --sample N${_deep ? ' --deep' : ''}',
+                        child: FilledButton(
+                          onPressed: busy ? null : _runVerify,
+                          child: _runningVerify
+                              ? const _RunningLabel('校验中…')
+                              : const Text('开始校验'),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 30),
+                    _sampleRow(context, busy),
+                    const Divider(height: 24),
+                    MacSwitchRow(
+                      value: _deep,
+                      onChanged: busy
+                          ? null
+                          : (value) => setState(() => _deep = value),
+                      title: Text('深度校验', style: text.bodyLarge),
+                      subtitle: Text(
+                        '解密并逐片检查全部文件，不写入磁盘，耗时较长。',
+                        style: text.bodySmall,
+                      ),
+                    ),
+                    if (_verifyError != null) ...[
+                      const SizedBox(height: 16),
+                      NoticeBanner(
+                        title: _verifyExit?.label ?? '校验未通过',
+                        message: _verifyError!,
+                        color: AppColors.danger,
+                        icon: CupertinoIcons.exclamationmark_circle,
+                      ),
+                    ],
+                    if (_verify != null) ...[
+                      const Divider(height: 28),
+                      _VerifyResult(summary: _verify!, exitCode: _verifyExit),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(height: 18),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 900;
-                  final verify = _VerifyCard(
-                    sample: _sample,
-                    deep: _deep,
-                    busy: busy,
-                    running: _runningVerify,
-                    onDeep: (value) => setState(() => _deep = value),
-                    onRun: _runVerify,
-                  );
-                  final doctor = _DoctorCard(
-                    checks: _checks,
-                    busy: busy,
-                    running: _runningDoctor,
-                    onRun: _runDoctor,
-                  );
-                  if (wide) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: verify),
-                        const SizedBox(width: 16),
-                        Expanded(child: doctor),
-                      ],
-                    );
-                  }
-                  return Column(
-                    children: [verify, const SizedBox(height: 16), doctor],
-                  );
-                },
+              SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _CheckHeader(
+                      icon: CupertinoIcons.link,
+                      title: '一致性自检',
+                      detail: '检查哈希链、本地锚点、目录布局、暂存区和未引用的数据包。',
+                      action: Tooltip(
+                        message: 'doctor --chain',
+                        child: OutlinedButton(
+                          onPressed: busy ? null : _runDoctor,
+                          child: _runningDoctor
+                              ? const _RunningLabel('自检中…')
+                              : const Text('运行自检'),
+                        ),
+                      ),
+                    ),
+                    if (_doctorError != null) ...[
+                      const SizedBox(height: 16),
+                      NoticeBanner(
+                        title: _doctorExit?.label ?? '自检未通过',
+                        message: _doctorError!,
+                        color: AppColors.danger,
+                        icon: CupertinoIcons.exclamationmark_circle,
+                      ),
+                    ],
+                    if (_checks.isNotEmpty) ...[
+                      const Divider(height: 28),
+                      _DoctorResult(checks: _checks),
+                    ],
+                  ],
+                ),
               ),
-              if (_verifyError != null) ...[
-                const SizedBox(height: 16),
-                NoticeBanner(
-                  title: _verifyExit?.label ?? '校验未通过',
-                  message: _verifyError!,
-                  color: AppColors.danger,
-                  icon: CupertinoIcons.exclamationmark_circle,
-                ),
-              ],
-              if (_verify != null) ...[
-                const SizedBox(height: 16),
-                _VerifyResultCard(summary: _verify!, exitCode: _verifyExit),
-              ],
-              if (_doctorError != null) ...[
-                const SizedBox(height: 16),
-                NoticeBanner(
-                  title: _doctorExit?.label ?? 'doctor 未通过',
-                  message: _doctorError!,
-                  color: AppColors.danger,
-                  icon: CupertinoIcons.exclamationmark_circle,
-                ),
-              ],
-              if (_checks.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                _DoctorResultCard(checks: _checks),
-              ],
             ],
           ),
         ),
@@ -203,119 +277,66 @@ class _VerifyPageState extends State<VerifyPage> {
   }
 }
 
-class _VerifyCard extends StatelessWidget {
-  const _VerifyCard({
-    required this.sample,
-    required this.deep,
-    required this.busy,
-    required this.running,
-    required this.onDeep,
-    required this.onRun,
+class _CheckHeader extends StatelessWidget {
+  const _CheckHeader({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.action,
   });
 
-  final TextEditingController sample;
-  final bool deep;
-  final bool busy;
-  final bool running;
-  final ValueChanged<bool> onDeep;
-  final VoidCallback onRun;
+  final IconData icon;
+  final String title;
+  final String detail;
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
-      title: '完整性校验',
-      subtitle: 'verify --sample N / --deep；缺失 pack 返回 13，损坏返回 12',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: sample,
-            enabled: !busy,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: '随机抽样 pack 数量',
-              helperText: '0 表示不抽样；deep 会全量解密，最慢',
-            ),
+    final text = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Icon(icon, size: 22, color: AppColors.accent),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(title, style: text.titleMedium),
+              ),
+              const SizedBox(height: 3),
+              Text(detail, style: text.bodyMedium),
+            ],
           ),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            value: deep,
-            onChanged: busy ? null : onDeep,
-            title: const Text(
-              '深度校验 --deep',
-              style: TextStyle(fontSize: 12.5),
-            ),
-            subtitle: const Text(
-              '全量解密并逐切片校验，等价于不落盘的 restore',
-              style: TextStyle(fontSize: 10.5),
-            ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: busy ? null : onRun,
-            icon: running
-                ? MacSpinner(size: 14, color: AppColors.onAccent)
-                : const Icon(CupertinoIcons.play_arrow_solid, size: 14),
-            label: Text(running ? '校验中…' : '开始校验'),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 16),
+        action,
+      ],
     );
   }
 }
 
-class _DoctorCard extends StatelessWidget {
-  const _DoctorCard({
-    required this.checks,
-    required this.busy,
-    required this.running,
-    required this.onRun,
-  });
+class _RunningLabel extends StatelessWidget {
+  const _RunningLabel(this.label);
 
-  final List<DoctorCheck> checks;
-  final bool busy;
-  final bool running;
-  final VoidCallback onRun;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
-      title: '一致性自检',
-      subtitle: 'doctor --chain：哈希链、锚点、孤儿 pack 与布局',
-      trailing: checks.isEmpty
-          ? null
-          : StatusPill(
-              label: checks.any((check) => check.status.isBlocking)
-                  ? 'FAIL'
-                  : '通过',
-              color: checks.any((check) => check.status.isBlocking)
-                  ? AppColors.danger
-                  : AppColors.success,
-              dense: true,
-            ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-           Text(
-            'doctor 会先校验哈希链与本地锚点，再检查 TargetDir 布局、暂存区与孤儿 pack。',
-            style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.muted),
-          ),
-          const SizedBox(height: 18),
-          OutlinedButton.icon(
-            onPressed: busy ? null : onRun,
-            icon: running
-                ? const MacSpinner(size: 14)
-                : const Icon(CupertinoIcons.checkmark_shield, size: 14.5),
-            label: Text(running ? '自检中…' : '运行 doctor --chain'),
-          ),
-        ],
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const MacSpinner(size: 14),
+        const SizedBox(width: 8),
+        Text(label),
+      ],
     );
   }
 }
 
-class _VerifyResultCard extends StatelessWidget {
-  const _VerifyResultCard({required this.summary, required this.exitCode});
+class _VerifyResult extends StatelessWidget {
+  const _VerifyResult({required this.summary, required this.exitCode});
 
   final VerifySummary summary;
   final CoreExitCode? exitCode;
@@ -323,151 +344,145 @@ class _VerifyResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final clean = summary.isClean && exitCode == null;
-    return SectionCard(
-      title: '校验结果',
-      subtitle: clean ? '未发现缺失、大小不匹配或抽样失败' : '发现问题；请保留结果并排查',
-      accent: clean ? AppColors.success : AppColors.danger,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              KeyValueChip(
-                label: '本地 pack',
-                value: '${summary.localPacks}',
-              ),
-              KeyValueChip(
-                label: '引用 pack',
-                value: '${summary.referencedPacks}',
-              ),
-              KeyValueChip(label: '抽样', value: '${summary.sampled}'),
-              KeyValueChip(label: '孤儿', value: '${summary.orphans}'),
-              KeyValueChip(
-                label: '深度文件',
-                value: '${summary.deepFiles}',
-              ),
-              KeyValueChip(
-                label: '深度字节',
-                value: formatBytes(summary.deepBytes),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatusPill(
+          icon: clean
+              ? CupertinoIcons.checkmark_circle_fill
+              : CupertinoIcons.exclamationmark_circle_fill,
+          label: clean ? '校验通过' : '发现问题，请保留结果并排查',
+          color: clean ? AppColors.success : AppColors.danger,
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            KeyValueChip(label: '本地数据包', value: '${summary.localPacks}'),
+            KeyValueChip(label: '已引用', value: '${summary.referencedPacks}'),
+            KeyValueChip(label: '抽样', value: '${summary.sampled}'),
+            KeyValueChip(
+              label: '未引用',
+              value: '${summary.orphans}',
+              color: summary.orphans > 0 ? AppColors.amber : null,
+            ),
+            KeyValueChip(label: '深度校验文件', value: '${summary.deepFiles}'),
+            KeyValueChip(
+              label: '深度校验数据量',
+              value: formatBytes(summary.deepBytes),
+            ),
+          ],
+        ),
+        for (final (title, items) in [
+          ('缺少数据包', summary.missing),
+          ('大小不匹配', summary.sizeMismatch),
+          ('抽样失败', summary.sampleFailures),
+          ('深度校验失败', summary.deepFailures),
+        ])
+          if (items != null && items.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _IssueList(title: title, items: items, color: AppColors.danger),
+          ],
+        if (clean) ...[
+          const SizedBox(height: 12),
+          Text(
+            '校验仅覆盖本地数据。排查云端回滚时，请查看一致性自检中的锚点结果。',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-          if ((summary.missing ?? []).isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _IssueList(
-              title: '缺失 pack',
-              items: summary.missing!,
-              color: AppColors.danger,
-            ),
-          ],
-          if ((summary.sizeMismatch ?? []).isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _IssueList(
-              title: '大小不匹配',
-              items: summary.sizeMismatch!,
-              color: AppColors.danger,
-            ),
-          ],
-          if ((summary.sampleFailures ?? []).isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _IssueList(
-              title: '抽样失败',
-              items: summary.sampleFailures!,
-              color: AppColors.danger,
-            ),
-          ],
-          if ((summary.deepFailures ?? []).isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _IssueList(
-              title: '深度校验失败',
-              items: summary.deepFailures!,
-              color: AppColors.danger,
-            ),
-          ],
-          if (clean) ...[
-            const SizedBox(height: 10),
-             Text(
-              '注意：verify 通过代表本地文件完整，不代表云端没有回滚；需要同时看 doctor 的锚点检查。',
-              style: TextStyle(
-                fontSize: 10.5,
-                height: 1.5,
-                color: AppColors.faint,
-              ),
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }
 
-class _DoctorResultCard extends StatelessWidget {
-  const _DoctorResultCard({required this.checks});
+class _DoctorResult extends StatelessWidget {
+  const _DoctorResult({required this.checks});
 
   final List<DoctorCheck> checks;
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
-      title: 'doctor 结果',
-      subtitle: '${checks.length} 项检查',
-      child: Column(
-        children: [
-          for (var index = 0; index < checks.length; index++) ...[
-            if (index > 0) const Divider(),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 48,
-                    child: Text(
-                      checks[index].status.label,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: _color(checks[index].status),
-                      ),
-                    ),
+    final text = Theme.of(context).textTheme;
+    final passed = checks
+        .where((check) => check.status == DoctorStatus.pass)
+        .length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('共 ${checks.length} 项检查，$passed 项通过', style: text.labelLarge),
+        const SizedBox(height: 6),
+        for (final (index, check) in checks.indexed) ...[
+          if (index > 0) const Divider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _CheckStatus(status: check.status),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    check.name,
+                    style: text.bodyMedium?.copyWith(color: AppColors.text),
                   ),
-                  SizedBox(
-                    width: 128,
-                    child: Text(
-                      checks[index].name,
-                      style:  TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.text,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      checks[index].detail,
-                      style:  TextStyle(
-                        fontSize: 11,
-                        height: 1.5,
-                        color: AppColors.faint,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: Text(check.detail, style: text.bodyMedium),
+                ),
+              ],
             ),
-          ],
+          ),
         ],
+      ],
+    );
+  }
+}
+
+class _CheckStatus extends StatelessWidget {
+  const _CheckStatus({required this.status});
+
+  final DoctorStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, label) = switch (status) {
+      DoctorStatus.pass => (
+        CupertinoIcons.checkmark_circle_fill,
+        AppColors.success,
+        '通过',
+      ),
+      DoctorStatus.warn => (
+        CupertinoIcons.exclamationmark_triangle_fill,
+        AppColors.amber,
+        '警告',
+      ),
+      DoctorStatus.fail => (
+        CupertinoIcons.xmark_circle_fill,
+        AppColors.danger,
+        '失败',
+      ),
+      DoctorStatus.skip => (
+        CupertinoIcons.minus_circle,
+        AppColors.faint,
+        '已跳过',
+      ),
+      DoctorStatus.unknown => (
+        CupertinoIcons.question_circle,
+        AppColors.faint,
+        '未知',
+      ),
+    };
+    return Tooltip(
+      message: '$label（${status.label}）',
+      child: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Icon(icon, size: 15, color: color),
       ),
     );
   }
-
-  Color _color(DoctorStatus status) => switch (status) {
-    DoctorStatus.pass => AppColors.success,
-    DoctorStatus.warn => AppColors.amber,
-    DoctorStatus.fail => AppColors.danger,
-    _ => AppColors.faint,
-  };
 }
 
 class _IssueList extends StatelessWidget {
@@ -489,7 +504,7 @@ class _IssueList extends StatelessWidget {
         Text(
           '$title（${items.length}）',
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
             color: color,
           ),
@@ -498,9 +513,9 @@ class _IssueList extends StatelessWidget {
         for (final item in items.take(20))
           Text(
             item,
-            style:  TextStyle(
+            style: TextStyle(
               fontFamily: 'Menlo',
-              fontSize: 10.5,
+              fontSize: 12,
               height: 1.5,
               color: AppColors.faint,
             ),
@@ -508,7 +523,7 @@ class _IssueList extends StatelessWidget {
         if (items.length > 20)
           Text(
             '… 还有 ${items.length - 20} 项',
-            style:  TextStyle(fontSize: 10.5, color: AppColors.faint),
+            style: TextStyle(fontSize: 12, color: AppColors.faint),
           ),
       ],
     );

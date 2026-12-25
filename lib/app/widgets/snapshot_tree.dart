@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -16,15 +18,31 @@ class SnapshotTree extends StatefulWidget {
 
 class _SnapshotTreeState extends State<SnapshotTree> {
   final TextEditingController _search = TextEditingController();
-  final Set<String> _expanded = {'/'};
+  final Set<String> _expanded = {};
+  late _TreeNode _root;
   String _query = '';
 
   @override
   void initState() {
     super.initState();
+    _buildTree();
     _search.addListener(() {
       setState(() => _query = _search.text.trim().toLowerCase());
     });
+  }
+
+  @override
+  void didUpdateWidget(SnapshotTree oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entries != widget.entries) _buildTree();
+  }
+
+  void _buildTree() {
+    _root = _TreeNode(path: '/', name: '/', isDir: true);
+    for (final entry in widget.entries) {
+      _insert(_root, entry);
+    }
+    _sort(_root);
   }
 
   @override
@@ -33,77 +51,86 @@ class _SnapshotTreeState extends State<SnapshotTree> {
     super.dispose();
   }
 
+  void _toggle(String path) {
+    setState(() {
+      if (!_expanded.remove(path)) _expanded.add(path);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final root = _TreeNode(path: '/', name: '/', isDir: true);
-    for (final entry in widget.entries) {
-      _insert(root, entry);
-    }
-    _sort(root);
-
-    final rows = _query.isEmpty
-        ? _flatten(root)
-        : _searchRows(root);
+    final filtering = _query.isNotEmpty;
+    final rows = filtering ? _searchRows(_root) : _flatten(_root);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _search,
-          decoration: const InputDecoration(
-            hintText: '按路径过滤…',
-            prefixIcon: Icon(CupertinoIcons.search, size: 15),
-            isDense: true,
-          ),
-        ),
-        const SizedBox(height: 8),
         Row(
           children: [
-            Text(
-              '${widget.entries.length} 个条目',
-              style:  TextStyle(fontSize: 10.5, color: AppColors.faint),
-            ),
-            if (widget.entries.length > 5000) ...[
-              const SizedBox(width: 10),
-               Expanded(
-                child: Text(
-                  '快照较大，已一次加载；建议用路径过滤缩小范围。',
-                  style: TextStyle(fontSize: 10.5, color: AppColors.amber),
+            Expanded(
+              child: TextField(
+                controller: _search,
+                style: TextStyle(fontSize: 13, color: AppColors.text),
+                decoration: InputDecoration(
+                  hintText: '按路径过滤…',
+                  fillColor: AppColors.surfaceRaised,
+                  prefixIcon: Icon(
+                    CupertinoIcons.search,
+                    size: 15,
+                    color: AppColors.faint,
+                  ),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 34),
+                  suffixIconConstraints: const BoxConstraints(maxHeight: 32),
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(
+                            CupertinoIcons.xmark_circle_fill,
+                            size: 15,
+                          ),
+                          color: AppColors.faint,
+                          tooltip: '清除搜索',
+                          onPressed: _search.clear,
+                        ),
+                  isDense: true,
                 ),
               ),
-            ],
+            ),
+            const SizedBox(width: 12),
+            Text(
+              filtering ? '${rows.length} 项匹配' : '${widget.entries.length} 个条目',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
         ),
-        const SizedBox(height: 6),
+        if (!filtering && widget.entries.length > 5000) ...[
+          const SizedBox(height: 8),
+          Text('快照较大，可按路径过滤。', style: Theme.of(context).textTheme.bodySmall),
+        ],
+        const SizedBox(height: 8),
         Expanded(
           child: rows.isEmpty
-              ?  Center(
-                  child: Text(
-                    '没有匹配的文件',
-                    style: TextStyle(fontSize: 12, color: AppColors.faint),
+              ? const Center(child: Text('没有匹配的文件'))
+              : LayoutBuilder(
+                  builder: (context, constraints) => ListView.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (context, index) {
+                      final row = rows[index];
+                      final node = row.node;
+                      return _TreeRow(
+                        key: ValueKey(node.path),
+                        node: node,
+                        indent: math.min(
+                          row.depth * 16.0,
+                          constraints.maxWidth * .35,
+                        ),
+                        expanded: _expanded.contains(node.path),
+                        showPath: filtering,
+                        onTap: !filtering && node.sortedChildren.isNotEmpty
+                            ? () => _toggle(node.path)
+                            : null,
+                      );
+                    },
                   ),
-                )
-              : ListView.builder(
-                  itemCount: rows.length,
-                  itemBuilder: (context, index) {
-                    final row = rows[index];
-                    return _TreeRow(
-                      node: row.node,
-                      depth: row.depth,
-                      expanded: _expanded.contains(row.node.path),
-                      highlight: _query.isNotEmpty,
-                      onTap: row.node.isDir
-                          ? () {
-                              setState(() {
-                                if (_expanded.contains(row.node.path)) {
-                                  _expanded.remove(row.node.path);
-                                } else {
-                                  _expanded.add(row.node.path);
-                                }
-                              });
-                            }
-                          : null,
-                    );
-                  },
                 ),
         ),
       ],
@@ -160,7 +187,7 @@ class _SnapshotTreeState extends State<SnapshotTree> {
     void visit(_TreeNode node) {
       for (final child in node.sortedChildren) {
         if (child.path.toLowerCase().contains(_query)) {
-          rows.add(_FlatRow(node: child, depth: child.path.split('/').length - 1));
+          rows.add(_FlatRow(node: child, depth: 0));
         }
         visit(child);
       }
@@ -173,11 +200,7 @@ class _SnapshotTreeState extends State<SnapshotTree> {
 }
 
 class _TreeNode {
-  _TreeNode({
-    required this.path,
-    required this.name,
-    required this.isDir,
-  });
+  _TreeNode({required this.path, required this.name, required this.isDir});
 
   final String path;
   final String name;
@@ -195,109 +218,90 @@ class _FlatRow {
   final int depth;
 }
 
-class _TreeRow extends StatefulWidget {
+class _TreeRow extends StatelessWidget {
   const _TreeRow({
     required this.node,
-    required this.depth,
+    required this.indent,
     required this.expanded,
-    required this.highlight,
+    required this.showPath,
     this.onTap,
+    super.key,
   });
 
   final _TreeNode node;
-  final int depth;
+  final double indent;
   final bool expanded;
-  final bool highlight;
+  final bool showPath;
   final VoidCallback? onTap;
 
   @override
-  State<_TreeRow> createState() => _TreeRowState();
-}
-
-class _TreeRowState extends State<_TreeRow> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final node = widget.node;
-    final expanded = widget.expanded;
-    final highlight = widget.highlight;
-    final clickable = widget.onTap != null;
-    return MouseRegion(
-      cursor: clickable ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Container(
-          padding: EdgeInsets.only(
-            left: 6 + widget.depth * 16,
-            right: 8,
-            top: 5,
-            bottom: 5,
-          ),
-          decoration: BoxDecoration(
-            color: _hovered && clickable
-                ? AppColors.text.withValues(alpha: 0.045)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(5.5),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 15,
-                child: node.isDir
-                    ? Icon(
-                        expanded
-                            ? CupertinoIcons.chevron_down
-                            : CupertinoIcons.chevron_right,
-                        size: 11.5,
-                        color: AppColors.faint,
-                      )
-                    : null,
-              ),
-              Icon(
-                node.isDir
-                    ? CupertinoIcons.folder_fill
-                    : node.target != null
-                    ? CupertinoIcons.link
-                    : CupertinoIcons.doc_text,
-                size: 13.5,
-                color: node.isDir ? AppColors.amber : AppColors.blue,
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  highlight ? node.path : node.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Menlo',
-                    fontSize: 11.5,
-                    color: AppColors.text,
+    return Semantics(
+      button: onTap != null,
+      expanded: onTap != null ? expanded : null,
+      child: Tooltip(
+        message: node.target == null
+            ? node.path
+            : '${node.path} → ${node.target}',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(4 + indent, 6, 6, 6),
+            child: Row(
+              children: [
+                if (!showPath)
+                  SizedBox(
+                    width: 18,
+                    child: onTap == null
+                        ? null
+                        : Icon(
+                            expanded
+                                ? CupertinoIcons.chevron_down
+                                : CupertinoIcons.chevron_right,
+                            size: 11,
+                            color: AppColors.faint,
+                          ),
                   ),
+                Icon(
+                  node.isDir
+                      ? CupertinoIcons.folder_fill
+                      : node.target != null
+                      ? CupertinoIcons.link
+                      : CupertinoIcons.doc_text,
+                  size: 16,
+                  color: node.isDir ? AppColors.accent : AppColors.faint,
                 ),
-              ),
-              if (!node.isDir)
-                Text(
-                  formatBytes(node.size),
-                  style: TextStyle(
-                    fontFamily: 'Menlo',
-                    fontSize: 10,
-                    color: AppColors.faint,
-                  ),
-                ),
-              if (node.target != null) ...[
                 const SizedBox(width: 8),
-                Text(
-                  '→ ${node.target}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10, color: AppColors.faint),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        showPath ? node.path : node.name,
+                        maxLines: showPath ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: AppColors.text),
+                      ),
+                      if (node.target != null)
+                        Text(
+                          '→ ${node.target}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
                 ),
+                if (!node.isDir) ...[
+                  const SizedBox(width: 10),
+                  Text(
+                    formatBytes(node.size),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

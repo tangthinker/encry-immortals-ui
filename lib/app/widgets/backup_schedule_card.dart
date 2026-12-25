@@ -12,7 +12,7 @@ class BackupScheduleCard extends StatefulWidget {
     this.workspaceId,
     this.enabled = true,
     this.title = '定时备份',
-    this.subtitle = '每天 / 每周 / 每月或固定间隔；仅在应用运行且工作区已解锁时执行',
+    this.subtitle,
     super.key,
   });
 
@@ -20,7 +20,7 @@ class BackupScheduleCard extends StatefulWidget {
   final String? workspaceId;
   final bool enabled;
   final String title;
-  final String subtitle;
+  final String? subtitle;
 
   @override
   State<BackupScheduleCard> createState() => _BackupScheduleCardState();
@@ -123,10 +123,29 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: _hour, minute: _minute),
-      helpText: '选择定时备份时间',
+      initialEntryMode: TimePickerEntryMode.input,
+      helpText: '选择执行时间',
+      cancelText: '取消',
+      confirmText: '完成',
+      hourLabelText: '时',
+      minuteLabelText: '分',
+      errorInvalidText: '请输入有效的 24 小时时间。',
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
+        child: Theme(
+          data: Theme.of(context).copyWith(
+            timePickerTheme: TimePickerThemeData(
+              backgroundColor: AppColors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              hourMinuteShape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+          child: child!,
+        ),
       ),
     );
     if (picked == null || !mounted) return;
@@ -161,9 +180,7 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            saved.isEnabled
-                ? '定时备份已保存：${saved.description}'
-                : '定时备份已关闭。',
+            saved.isEnabled ? '定时备份已保存：${saved.description}' : '定时备份已关闭。',
           ),
         ),
       );
@@ -191,6 +208,15 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
     final next = current.nextRunAt;
     final overdue = next != null && !next.isAfter(DateTime.now());
 
+    const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    final guidance = switch (_mode) {
+      BackupScheduleMode.off =>
+        current.isEnabled ? '保存后将关闭此工作区的定时备份。' : '选择频率并保存，即可启用定时备份。',
+      BackupScheduleMode.interval => '间隔最短 5 分钟，最长 30 天。',
+      BackupScheduleMode.monthly => '按本地时间执行。若当月没有所选日期，则在月末执行。',
+      _ => '按本地时间执行，使用 24 小时制。',
+    };
+
     return SectionCard(
       title: widget.title,
       subtitle: widget.subtitle,
@@ -201,140 +227,95 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DropdownButtonFormField<BackupScheduleMode>(
-            key: ValueKey('schedule-mode-$_mode'),
-            initialValue: _mode,
-            decoration: const InputDecoration(labelText: '频率'),
-            items: [
-              for (final mode in BackupScheduleMode.values)
-                DropdownMenuItem(value: mode, child: Text(mode.label)),
-            ],
-            onChanged: canEdit
-                ? (value) {
-                    setState(() {
-                      _mode = value ?? BackupScheduleMode.off;
-                      _error = null;
-                    });
-                  }
-                : null,
-          ),
-          if (_mode != BackupScheduleMode.off) ...[
-            const SizedBox(height: 14),
-            if (_mode == BackupScheduleMode.daily ||
-                _mode == BackupScheduleMode.weekly ||
-                _mode == BackupScheduleMode.monthly) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: '执行时间',
-                        helperText: '本地时区；24 小时制',
-                      ),
-                      child: Text(_timeLabel),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  OutlinedButton(
-                    onPressed: canEdit ? _pickTime : null,
-                    child: const Text('选择时间'),
-                  ),
-                ],
-              ),
-            ],
-            if (_mode == BackupScheduleMode.weekly) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<int>(
-                key: ValueKey('weekday-$_weekday'),
-                initialValue: _weekday,
-                decoration: const InputDecoration(labelText: '星期'),
+          Wrap(
+            spacing: 14,
+            runSpacing: 16,
+            children: [
+              _menu<BackupScheduleMode>(
+                fieldKey: 'schedule-mode-$_mode',
+                label: '频率',
+                value: _mode,
+                canEdit: canEdit,
                 items: [
-                  for (var day = 1; day <= 7; day++)
-                    DropdownMenuItem(
-                      value: day,
-                      child: Text(
-                        const [
-                          '',
-                          '周一',
-                          '周二',
-                          '周三',
-                          '周四',
-                          '周五',
-                          '周六',
-                          '周日',
-                        ][day],
-                      ),
-                    ),
+                  for (final mode in BackupScheduleMode.values)
+                    DropdownMenuItem(value: mode, child: Text(mode.label)),
                 ],
-                onChanged: canEdit
-                    ? (value) => setState(() {
-                        _weekday = value ?? 1;
-                        _error = null;
-                      })
-                    : null,
+                onChanged: (mode) => _mode = mode,
               ),
-            ],
-            if (_mode == BackupScheduleMode.monthly) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<int>(
-                key: ValueKey('monthday-$_dayOfMonth'),
-                initialValue: _dayOfMonth,
-                decoration: const InputDecoration(
-                  labelText: '每月日期',
-                  helperText: '没有该日期的月份使用最后一天',
+              if (_mode == BackupScheduleMode.weekly)
+                _menu<int>(
+                  fieldKey: 'weekday-$_weekday',
+                  label: '星期',
+                  value: _weekday,
+                  canEdit: canEdit,
+                  items: [
+                    for (var day = 1; day <= 7; day++)
+                      DropdownMenuItem(
+                        value: day,
+                        child: Text(weekdays[day - 1]),
+                      ),
+                  ],
+                  onChanged: (day) => _weekday = day,
                 ),
-                items: [
-                  for (var day = 1; day <= 31; day++)
-                    DropdownMenuItem(value: day, child: Text('$day 日')),
-                ],
-                onChanged: canEdit
-                    ? (value) => setState(() {
-                        _dayOfMonth = value ?? 1;
-                        _error = null;
-                      })
-                    : null,
-              ),
-            ],
-            if (_mode == BackupScheduleMode.interval) ...[
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _interval,
-                      enabled: canEdit,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: '间隔',
-                        helperText: '最短 5 分钟，最长 30 天',
+              if (_mode == BackupScheduleMode.monthly)
+                _menu<int>(
+                  fieldKey: 'monthday-$_dayOfMonth',
+                  label: '每月日期',
+                  value: _dayOfMonth,
+                  canEdit: canEdit,
+                  items: [
+                    for (var day = 1; day <= 31; day++)
+                      DropdownMenuItem(value: day, child: Text('$day 日')),
+                  ],
+                  onChanged: (day) => _dayOfMonth = day,
+                ),
+              if (_mode == BackupScheduleMode.interval) ...[
+                SizedBox(
+                  width: 156,
+                  child: TextField(
+                    controller: _interval,
+                    enabled: canEdit,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: '间隔'),
+                  ),
+                ),
+                _menu<String>(
+                  fieldKey: 'interval-unit-$_intervalUnit',
+                  label: '单位',
+                  value: _intervalUnit,
+                  canEdit: canEdit,
+                  items: const [
+                    DropdownMenuItem(value: 'minutes', child: Text('分钟')),
+                    DropdownMenuItem(value: 'hours', child: Text('小时')),
+                    DropdownMenuItem(value: 'days', child: Text('天')),
+                  ],
+                  onChanged: (unit) => _intervalUnit = unit,
+                ),
+              ] else if (_mode != BackupScheduleMode.off)
+                SizedBox(
+                  width: 156,
+                  child: Tooltip(
+                    message: '选择时间',
+                    child: OutlinedButton.icon(
+                      onPressed: canEdit ? _pickTime : null,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                      ),
+                      icon: const Icon(CupertinoIcons.clock, size: 16),
+                      label: Text(
+                        _timeLabel,
+                        semanticsLabel: '执行时间 $_timeLabel',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: canEdit ? AppColors.text : AppColors.faint,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 130,
-                    child: DropdownButtonFormField<String>(
-                      key: ValueKey('interval-unit-$_intervalUnit'),
-                      initialValue: _intervalUnit,
-                      decoration: const InputDecoration(labelText: '单位'),
-                      items: const [
-                        DropdownMenuItem(value: 'minutes', child: Text('分钟')),
-                        DropdownMenuItem(value: 'hours', child: Text('小时')),
-                        DropdownMenuItem(value: 'days', child: Text('天')),
-                      ],
-                      onChanged: canEdit
-                          ? (value) => setState(() {
-                              _intervalUnit = value ?? 'minutes';
-                              _error = null;
-                            })
-                          : null,
-                    ),
-                  ),
-                ],
-              ),
+                ),
             ],
-          ],
+          ),
+          const SizedBox(height: 10),
+          Text(guidance, style: Theme.of(context).textTheme.bodySmall),
           if (_error != null) ...[
             const SizedBox(height: 12),
             NoticeBanner(
@@ -344,66 +325,109 @@ class _BackupScheduleCardState extends State<BackupScheduleCard> {
               icon: CupertinoIcons.exclamationmark_circle,
             ),
           ],
-          const SizedBox(height: 16),
-          const Divider(),
-          InfoRow(
-            label: '当前计划',
-            value: current.description,
-            valueColor: current.isEnabled ? AppColors.text : AppColors.faint,
-          ),
-          const Divider(),
-          InfoRow(
-            label: '下次执行',
-            value: thisRunning
-                ? '正在运行…'
-                : next == null
-                ? '—'
-                : overdue && !isUnlocked
-                ? '${formatScheduleDateTime(next)}（已到点，等待解锁）'
-                : overdue && isUnlocked
-                ? '${formatScheduleDateTime(next)}（已到点，排队等待执行）'
-                : formatScheduleDateTime(next),
-            valueColor: thisRunning
-                ? AppColors.blue
-                : overdue && current.isEnabled
-                ? (isUnlocked ? AppColors.blue : AppColors.amber)
-                : AppColors.text,
-          ),
-          const Divider(),
-          InfoRow(
-            label: '上次执行',
-            value: current.lastRunAt == null
-                ? '—'
-                : formatScheduleDateTime(current.lastRunAt),
-          ),
-          if (current.lastError != null) ...[
+          if (current.isEnabled ||
+              current.lastRunAt != null ||
+              thisRunning) ...[
+            const SizedBox(height: 18),
             const Divider(),
-            InfoRow(
-              label: '上次结果',
-              value: current.lastError!,
-              valueColor: AppColors.danger,
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 28,
+              runSpacing: 12,
+              children: [
+                _detail('当前计划', current.description),
+                if (thisRunning || next != null)
+                  _detail(
+                    '下次执行',
+                    thisRunning ? '正在运行…' : formatScheduleDateTime(next),
+                    color: thisRunning
+                        ? AppColors.blue
+                        : overdue
+                        ? (isUnlocked ? AppColors.blue : AppColors.amber)
+                        : null,
+                  ),
+                if (current.lastRunAt != null)
+                  _detail('上次执行', formatScheduleDateTime(current.lastRunAt)),
+              ],
             ),
           ],
-          const SizedBox(height: 12),
-          if (isUnlocked)
+          if (current.lastError != null) ...[
+            const SizedBox(height: 14),
             NoticeBanner(
-              title: '已解锁 · 后台定时已就绪',
-              message:
-                  '切换工作区后该工作区仍会保持解锁并按计划自动备份。多个工作区同时到点时'
-                  '按全局队列依次串行执行；锁定该工作区或退出应用会立即清除内存中的密码。',
-              color: AppColors.blue,
-              icon: CupertinoIcons.checkmark_shield,
-            )
-          else
-            NoticeBanner(
-              title: '该工作区当前处于锁定状态',
-              message:
-                  '主密码不会写入磁盘，锁定时无法自动解锁。请在上方列表中先解锁此工作区'
-                  '（可同时解锁多个工作区）；到点若处于锁定状态，解锁后会补跑一次。',
-              color: AppColors.amber,
-              icon: CupertinoIcons.exclamationmark_triangle_fill,
+              title: '上次执行失败',
+              message: current.lastError!,
+              color: AppColors.danger,
+              icon: CupertinoIcons.exclamationmark_circle,
             ),
+          ],
+          if (current.isEnabled || _mode != BackupScheduleMode.off) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(
+                  isUnlocked ? CupertinoIcons.info : CupertinoIcons.lock,
+                  size: 14,
+                  color: isUnlocked ? AppColors.faint : AppColors.amber,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    !isUnlocked
+                        ? '请先解锁此工作区。错过的备份会在解锁后自动执行一次。'
+                        : overdue && !thisRunning
+                        ? '计划时间已到，正在排队等待执行。'
+                        : '切换工作区后计划仍会运行。锁定或退出应用会清除内存中的主密码并暂停计划。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _detail(String label, String value, {Color? color}) {
+    final type = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: type.bodySmall),
+        const SizedBox(height: 3),
+        Text(value, style: type.bodyLarge?.copyWith(color: color)),
+      ],
+    );
+  }
+
+  Widget _menu<T>({
+    required String fieldKey,
+    required String label,
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required bool canEdit,
+    required ValueChanged<T> onChanged,
+  }) {
+    return SizedBox(
+      width: 156,
+      child: DropdownButtonFormField<T>(
+        key: ValueKey(fieldKey),
+        initialValue: value,
+        icon: const Icon(CupertinoIcons.chevron_up_chevron_down, size: 14),
+        style: Theme.of(context).textTheme.bodyLarge,
+        borderRadius: BorderRadius.circular(10),
+        menuMaxHeight: 320,
+        decoration: InputDecoration(labelText: label),
+        items: items,
+        onChanged: !canEdit
+            ? null
+            : (next) {
+                if (next == null) return;
+                setState(() {
+                  onChanged(next);
+                  _error = null;
+                });
+              },
       ),
     );
   }

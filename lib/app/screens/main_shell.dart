@@ -31,6 +31,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  bool _sidebarVisible = true;
   final Set<int> _visited = {0};
   late int _seenScheduledRevision;
   static const int _settingsIndex = 6;
@@ -87,7 +88,7 @@ class _MainShellState extends State<MainShell> {
         title: Text(busy ? '命令仍在运行，退出？' : '退出 $appName？'),
         content: Text(
           busy
-              ? '退出会取消当前命令。写入被中断时可能留下 TargetDir 写锁。'
+              ? '退出会取消当前命令。写入被中断时可能在备份目录留下写锁。'
               : unlockedCount > 1
               ? '退出后全部 $unlockedCount 个已解锁工作区的主密码会从内存清除，后台定时备份也将停止，下次需要重新解锁。'
               : '退出后主密码会从内存清除，下次需要重新输入。',
@@ -365,7 +366,7 @@ class _MainShellState extends State<MainShell> {
         backgroundColor: AppColors.surface,
         title: const Text('取消正在运行的操作？'),
         content: const Text(
-          '会向 sidecar 发送终止信号。写入被中断时可能留下 TargetDir 写锁；'
+          '应用会停止当前任务。写入被中断时可能在备份目录留下写锁；'
           '下次备份应使用“--break-lock 重试”或先检查锁。',
         ),
         actions: [
@@ -415,18 +416,20 @@ class _MainShellState extends State<MainShell> {
           body: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Sidebar(
-                controller: controller,
-                index: _index,
-                busy: busy,
-                onSelect: _navigate,
-                onWorkspace: _openWorkspaceSwitcher,
-              ),
+              if (_sidebarVisible)
+                _Sidebar(
+                  controller: controller,
+                  index: _index,
+                  onSelect: _navigate,
+                ),
               Expanded(
                 child: Column(
                   children: [
                     _MacToolbar(
-                      title: _sectionTitles[_index],
+                      sidebarVisible: _sidebarVisible,
+                      onToggleSidebar: () =>
+                          setState(() => _sidebarVisible = !_sidebarVisible),
+                      onWorkspace: _openWorkspaceSwitcher,
                       workspaceName: workspaceName,
                       busy: busy,
                       unlockedCount: controller.unlockedWorkspaceCount,
@@ -516,216 +519,134 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-class _Sidebar extends StatefulWidget {
+class _Sidebar extends StatelessWidget {
   const _Sidebar({
     required this.controller,
     required this.index,
-    required this.busy,
     required this.onSelect,
-    required this.onWorkspace,
   });
 
   final AppController controller;
   final int index;
-  final bool busy;
   final ValueChanged<int> onSelect;
-  final VoidCallback onWorkspace;
 
-  @override
-  State<_Sidebar> createState() => _SidebarState();
-}
+  static const _icons = [
+    (CupertinoIcons.square_grid_2x2, CupertinoIcons.square_grid_2x2_fill),
+    (CupertinoIcons.cloud_upload, CupertinoIcons.cloud_upload_fill),
+    (CupertinoIcons.clock, CupertinoIcons.clock_fill),
+    (
+      CupertinoIcons.arrow_counterclockwise,
+      CupertinoIcons.arrow_counterclockwise_circle_fill,
+    ),
+    (CupertinoIcons.checkmark_shield, CupertinoIcons.checkmark_shield_fill),
+    (CupertinoIcons.timer, CupertinoIcons.timer_fill),
+    (CupertinoIcons.gear_alt, CupertinoIcons.gear_alt_fill),
+  ];
 
-class _SidebarState extends State<_Sidebar> {
-  bool _workspaceHovered = false;
+  Widget _item(int i) {
+    final selected = i == index;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      child: Semantics(
+        selected: selected,
+        child: MacAction(
+          onPressed: () => onSelect(i),
+          background: selected
+              ? AppColors.accent.withValues(
+                  alpha: AppColors.isDark ? 0.18 : 0.1,
+                )
+              : null,
+          radius: 9,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: Row(
+              children: [
+                Icon(
+                  selected ? _icons[i].$2 : _icons[i].$1,
+                  size: 17,
+                  color: selected ? AppColors.accent : AppColors.muted,
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    _MainShellState._sectionTitles[i],
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color: selected
+                          ? (AppColors.isDark
+                                ? AppColors.accent
+                                : AppColors.accentDeep)
+                          : AppColors.text,
+                    ),
+                  ),
+                ),
+                if (i == 5) _ScheduleNavBadge(controller: controller),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final controller = widget.controller;
-    final profile = controller.profile;
-    final targetName = profile == null ? '未配置' : p.basename(profile.targetDir);
-    final workspaceName =
-        controller.activeWorkspace?.name ?? profile?.name ?? targetName;
-    final busy = widget.busy;
-
     return Container(
-      width: 226,
+      width: 212,
       decoration: BoxDecoration(
         color: AppColors.sidebar,
         border: Border(
-          right: BorderSide(color: AppColors.borderSoft, width: 0.6),
+          right: BorderSide(color: AppColors.borderSoft, width: 0.7),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           MacWindowDragBar(
-            child: SizedBox(height: Platform.isMacOS ? 44 : 12),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
-            child: Tooltip(
-              message: '切换或管理工作区',
-              child: MouseRegion(
-                cursor: busy
-                    ? SystemMouseCursors.basic
-                    : SystemMouseCursors.click,
-                onEnter: (_) => setState(() => _workspaceHovered = true),
-                onExit: (_) => setState(() => _workspaceHovered = false),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: busy ? null : widget.onWorkspace,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _workspaceHovered && !busy
-                          ? AppColors.text.withValues(alpha: 0.055)
-                          : AppColors.surface.withValues(
-                              alpha: AppColors.isDark ? 0.45 : 0.65,
-                            ),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: AppColors.borderSoft,
-                        width: 0.6,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                Platform.isMacOS ? 50 : 22,
+                12,
+                8,
+              ),
+              child: Tooltip(
+                message: 'v$appVersion · core ${controller.coreVersion ?? '—'}',
+                child: Row(
+                  children: [
+                    const AppMark(size: 30),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        appName,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        const AppMark(size: 26),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                workspaceName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: busy
-                                      ? AppColors.faint
-                                      : AppColors.text,
-                                ),
-                              ),
-                              const SizedBox(height: 1),
-                              Text(
-                                targetName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: AppColors.faint,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          CupertinoIcons.chevron_up_chevron_down,
-                          size: 13,
-                          color: AppColors.faint,
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
               ),
             ),
           ),
-          const MacSidebarSectionHeader('备份库'),
-          _NavItem(
-            selected: widget.index == 0,
-            icon: CupertinoIcons.square_grid_2x2,
-            selectedIcon: CupertinoIcons.square_grid_2x2_fill,
-            label: '概览',
-            onTap: () => widget.onSelect(0),
-          ),
-          _NavItem(
-            selected: widget.index == 1,
-            icon: CupertinoIcons.cloud_upload,
-            selectedIcon: CupertinoIcons.cloud_upload_fill,
-            label: '备份',
-            onTap: () => widget.onSelect(1),
-          ),
-          _NavItem(
-            selected: widget.index == 2,
-            icon: CupertinoIcons.clock,
-            selectedIcon: CupertinoIcons.clock_fill,
-            label: '历史',
-            onTap: () => widget.onSelect(2),
-          ),
-          _NavItem(
-            selected: widget.index == 3,
-            icon: CupertinoIcons.arrow_counterclockwise,
-            selectedIcon: CupertinoIcons.arrow_counterclockwise_circle_fill,
-            label: '恢复',
-            onTap: () => widget.onSelect(3),
-          ),
-          const MacSidebarSectionHeader('调度与维护'),
-          _NavItem(
-            selected: widget.index == 4,
-            icon: CupertinoIcons.checkmark_shield,
-            selectedIcon: CupertinoIcons.checkmark_shield_fill,
-            label: '校验',
-            onTap: () => widget.onSelect(4),
-          ),
-          _NavItem(
-            selected: widget.index == 5,
-            icon: CupertinoIcons.timer,
-            selectedIcon: CupertinoIcons.timer_fill,
-            label: '定时备份',
-            badge: _ScheduleNavBadge(
-              controller: controller,
-              selected: widget.index == 5,
-            ),
-            onTap: () => widget.onSelect(5),
-          ),
-          _NavItem(
-            selected: widget.index == 6,
-            icon: CupertinoIcons.gear_alt,
-            selectedIcon: CupertinoIcons.gear_alt_fill,
-            label: '设置',
-            onTap: () => widget.onSelect(6),
-          ),
-          const Spacer(),
-          Divider(color: AppColors.borderSoft, height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 13),
-            child: Row(
-              children: [
-                Container(
-                  width: 6.5,
-                  height: 6.5,
-                  decoration: BoxDecoration(
-                    color: AppColors.success,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    'core ${controller.coreVersion ?? '—'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Menlo',
-                      fontSize: 10,
-                      color: AppColors.faint,
-                    ),
-                  ),
-                ),
-                Text(
-                  'v$appVersion',
-                  style: TextStyle(fontSize: 10, color: AppColors.faint),
-                ),
-              ],
+          Expanded(
+            child: SingleChildScrollView(
+              primary: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const MacSidebarSectionHeader('备份库'),
+                  for (var i = 0; i < 4; i++) _item(i),
+                  const MacSidebarSectionHeader('维护'),
+                  _item(4),
+                  _item(5),
+                ],
+              ),
             ),
           ),
+          const Divider(indent: 20, endIndent: 20),
+          const SizedBox(height: 8),
+          _item(6),
+          const SizedBox(height: 12),
         ],
       ),
     );
@@ -734,7 +655,9 @@ class _SidebarState extends State<_Sidebar> {
 
 class _MacToolbar extends StatelessWidget {
   const _MacToolbar({
-    required this.title,
+    required this.sidebarVisible,
+    required this.onToggleSidebar,
+    required this.onWorkspace,
     required this.workspaceName,
     required this.busy,
     required this.unlockedCount,
@@ -743,7 +666,9 @@ class _MacToolbar extends StatelessWidget {
     required this.onLockAll,
   });
 
-  final String title;
+  final bool sidebarVisible;
+  final VoidCallback onToggleSidebar;
+  final VoidCallback onWorkspace;
   final String workspaceName;
   final bool busy;
   final int unlockedCount;
@@ -754,46 +679,73 @@ class _MacToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MacWindowDragBar(
-      child: Container(
-        height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        decoration: BoxDecoration(
-          color: AppColors.toolbar,
-          border: Border(
-            bottom: BorderSide(color: AppColors.borderSoft, width: 0.6),
-          ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          !sidebarVisible && Platform.isMacOS ? 84 : 18,
+          10,
+          20,
+          4,
         ),
         child: Row(
           children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text,
+            MacToolbarButton(
+              icon: CupertinoIcons.sidebar_left,
+              iconSize: 19,
+              tooltip: sidebarVisible ? '隐藏侧边栏' : '显示侧边栏',
+              onPressed: onToggleSidebar,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: MacAction(
+                  onPressed: busy ? null : onWorkspace,
+                  tooltip: '切换或管理工作区',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 7,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          CupertinoIcons.folder_fill,
+                          size: 17,
+                          color: AppColors.accent,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            workspaceName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          CupertinoIcons.chevron_down,
+                          size: 12,
+                          color: AppColors.faint,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Text(
-                '· $workspaceName',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: AppColors.faint),
-              ),
-            ),
-            const SizedBox(width: 12),
             MacToolbarButton(
               icon: CupertinoIcons.arrow_clockwise,
-              tooltip: '刷新数据（⌘R）',
+              tooltip: Platform.isMacOS ? '刷新数据（⌘R）' : '刷新数据（Ctrl+R）',
               onPressed: onRefresh,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 6),
+            const SizedBox(height: 16, child: VerticalDivider(width: 1)),
+            const SizedBox(width: 6),
             if (unlockedCount > 1)
               PopupMenuButton<String>(
-                tooltip: busy
-                    ? '命令运行中，暂不能锁定'
-                    : '锁定（已有 $unlockedCount 个工作区解锁）',
+                tooltip: busy ? '命令运行中，暂不能锁定' : '锁定（已有 $unlockedCount 个工作区解锁）',
                 enabled: !busy,
                 padding: EdgeInsets.zero,
                 position: PopupMenuPosition.under,
@@ -805,10 +757,7 @@ class _MacToolbar extends StatelessWidget {
                   }
                 },
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'current',
-                    child: Text('锁定当前工作区'),
-                  ),
+                  const PopupMenuItem(value: 'current', child: Text('锁定当前工作区')),
                   PopupMenuItem(
                     value: 'all',
                     child: Text('锁定全部工作区（$unlockedCount）'),
@@ -861,143 +810,31 @@ class _MacToolbar extends StatelessWidget {
 }
 
 class _ScheduleNavBadge extends StatelessWidget {
-  const _ScheduleNavBadge({
-    required this.controller,
-    this.selected = false,
-  });
+  const _ScheduleNavBadge({required this.controller});
 
   final AppController controller;
-  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    if (controller.scheduledBackupRunning) {
-      return Container(
-        width: 6.5,
-        height: 6.5,
-        decoration: BoxDecoration(
-          color: selected ? AppColors.onAccent : AppColors.blue,
-          shape: BoxShape.circle,
+    final total = controller.enabledScheduleCount;
+    final armed = controller.armedScheduleCount;
+    if (controller.scheduledBackupRunning) return const MacSpinner(size: 13);
+    if (total == 0) return const SizedBox.shrink();
+    final color = total > armed ? AppColors.amber : AppColors.success;
+    if (total > armed || controller.workspaces.length > 1) {
+      return Text(
+        '$armed/$total',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: color,
         ),
-      );
-    }
-    final enabledCount = controller.enabledScheduleCount;
-    if (enabledCount == 0) return const SizedBox.shrink();
-    final armedCount = controller.armedScheduleCount;
-    if (enabledCount > armedCount) {
-      return _countBadge(
-        '$armedCount/$enabledCount',
-        selected ? AppColors.onAccent : AppColors.amber,
-      );
-    }
-    if (controller.workspaces.length > 1) {
-      return _countBadge(
-        '$armedCount/$enabledCount',
-        selected ? AppColors.onAccent : AppColors.success,
       );
     }
     return Container(
       width: 6,
       height: 6,
-      decoration: BoxDecoration(
-        color: selected ? AppColors.onAccent : AppColors.success,
-        shape: BoxShape.circle,
-      ),
-    );
-  }
-
-  Widget _countBadge(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: selected
-            ? AppColors.onAccent.withValues(alpha: 0.18)
-            : color.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatefulWidget {
-  const _NavItem({
-    required this.selected,
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
-    required this.onTap,
-    this.badge,
-  });
-
-  final bool selected;
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
-  final VoidCallback onTap;
-  final Widget? badge;
-
-  @override
-  State<_NavItem> createState() => _NavItemState();
-}
-
-class _NavItemState extends State<_NavItem> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final selected = widget.selected;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Container(
-          height: 32,
-          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.accent
-                : (_hovered
-                      ? AppColors.text.withValues(alpha: 0.05)
-                      : Colors.transparent),
-            borderRadius: BorderRadius.circular(7),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                selected ? widget.selectedIcon : widget.icon,
-                size: 15.5,
-                color: selected ? AppColors.onAccent : AppColors.muted,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? AppColors.onAccent : AppColors.text,
-                  ),
-                ),
-              ),
-              ?widget.badge,
-            ],
-          ),
-        ),
-      ),
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }
@@ -1027,7 +864,7 @@ class _TargetLockBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '检测到 TargetDir 写锁：上次写入可能被中断。确认没有其他进程后，在设置中诊断。',
+              '检测到备份目录写锁：上次写入可能被中断。确认没有其他进程后，在设置中诊断。',
               style: TextStyle(fontSize: 11.5, color: AppColors.amber),
             ),
           ),
@@ -1061,7 +898,7 @@ class _BusyBar extends StatelessWidget {
           const SizedBox(width: 9),
           Expanded(
             child: Text(
-              '$label · 所有命令严格串行',
+              label,
               style: TextStyle(fontSize: 11.5, color: AppColors.muted),
             ),
           ),
