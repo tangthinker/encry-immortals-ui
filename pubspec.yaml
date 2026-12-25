@@ -1,7 +1,7 @@
 name: encry_immortals_ui
 description: "encry-immortals (eimmortal) 的 macOS / Windows 桌面客户端。"
 publish_to: 'none'
-version: 0.7.0+12
+version: 2.0.0+13
 
 environment:
   sdk: ^3.13.4
