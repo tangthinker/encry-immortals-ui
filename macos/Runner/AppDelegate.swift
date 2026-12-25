@@ -35,7 +35,7 @@ class AppDelegate: FlutterAppDelegate {
   func configureTray(binaryMessenger: FlutterBinaryMessenger, window: NSWindow) {
     self.primaryWindow = window
     self.trayHandler?.dispose()
-    self.trayHandler = MacTrayHandler(binaryMessenger: binaryMessenger)
+    self.trayHandler = MacTrayHandler(binaryMessenger: binaryMessenger, window: window)
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
@@ -45,10 +45,12 @@ class AppDelegate: FlutterAppDelegate {
 
 private final class MacTrayHandler: NSObject {
   private let channel: FlutterMethodChannel
+  private weak var primaryWindow: NSWindow?
   private var statusItem: NSStatusItem?
   private lazy var trayIcon: NSImage = MacTrayHandler.makeTrayTemplateImage()
 
-  init(binaryMessenger: FlutterBinaryMessenger) {
+  init(binaryMessenger: FlutterBinaryMessenger, window: NSWindow) {
+    self.primaryWindow = window
     self.channel = FlutterMethodChannel(
       name: "dev.tangthinker.encry_immortals/tray",
       binaryMessenger: binaryMessenger
@@ -71,8 +73,10 @@ private final class MacTrayHandler: NSObject {
       let visible = args?["visible"] as? Bool ?? false
       let tooltip = args?["tooltip"] as? String ?? "Encry Immortals"
       let items = args?["items"] as? [[String: Any]] ?? []
+      let showDockIcon = args?["showDockIcon"] as? Bool ?? true
       if !visible {
         removeStatusItem()
+        applyDockIconVisibility(true)
         result(true)
         return
       }
@@ -83,12 +87,38 @@ private final class MacTrayHandler: NSObject {
         button.setAccessibilityTitle("Encry Immortals")
       }
       item.menu = buildMenu(items)
+      applyDockIconVisibility(showDockIcon)
       result(true)
     case "dispose":
       removeStatusItem()
       result(true)
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func applyDockIconVisibility(_ showDockIcon: Bool) {
+    let targetPolicy: NSApplication.ActivationPolicy = showDockIcon ? .regular : .accessory
+    guard NSApp.activationPolicy() != targetPolicy else { return }
+
+    let window = primaryWindow
+    let windowWasVisible = (window?.isVisible ?? false) && !(window?.isMiniaturized ?? false)
+    let appWasActive = NSApp.isActive
+
+    _ = NSApp.setActivationPolicy(targetPolicy)
+
+    guard windowWasVisible, let window = window else { return }
+    DispatchQueue.main.async { [weak window] in
+      guard let window = window, NSApp.activationPolicy() == targetPolicy else { return }
+      if showDockIcon {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+      } else if appWasActive {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+      } else if !window.isVisible {
+        window.orderFront(nil)
+      }
     }
   }
 

@@ -30,21 +30,25 @@ class AppPreferences {
   const AppPreferences({
     this.themeMode = AppThemeMode.light,
     this.minimizeToTrayOnClose = true,
+    this.showDockIcon = true,
   });
 
   static const int currentSchema = 1;
 
   final AppThemeMode themeMode;
   final bool minimizeToTrayOnClose;
+  final bool showDockIcon;
 
   AppPreferences copyWith({
     AppThemeMode? themeMode,
     bool? minimizeToTrayOnClose,
+    bool? showDockIcon,
   }) {
     return AppPreferences(
       themeMode: themeMode ?? this.themeMode,
       minimizeToTrayOnClose:
           minimizeToTrayOnClose ?? this.minimizeToTrayOnClose,
+      showDockIcon: showDockIcon ?? this.showDockIcon,
     );
   }
 
@@ -52,13 +56,16 @@ class AppPreferences {
     'schema': currentSchema,
     'theme_mode': themeMode.name,
     'minimize_to_tray_on_close': minimizeToTrayOnClose,
+    'show_dock_icon': showDockIcon,
   };
 
   factory AppPreferences.fromJson(Map<String, Object?> json) {
     final rawTray = json['minimize_to_tray_on_close'];
+    final rawDock = json['show_dock_icon'];
     return AppPreferences(
       themeMode: AppThemeMode.parse(json['theme_mode']),
       minimizeToTrayOnClose: rawTray is bool ? rawTray : true,
+      showDockIcon: rawDock is bool ? rawDock : true,
     );
   }
 }

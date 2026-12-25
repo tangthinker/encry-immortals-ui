@@ -276,6 +276,167 @@ void main() {
     expect(buildTrayViewState(controller).visible, isFalse);
   });
 
+  test('buildTrayViewState 在 macOS 模式下提供任务栏图标切换与安全兜底', () async {
+    final store = WorkspaceStore(paths);
+    await store.initialize();
+    await addWorkspace(store, 'ws-dock', '主库');
+
+    final controller = AppController(
+      paths: paths,
+      runtimeLoader: () async => makeRuntime(),
+      acquireInstanceLock: false,
+    );
+    addTearDown(controller.dispose);
+
+    // starting 阶段托盘不可见，强制显示任务栏图标
+    var macView = buildTrayViewState(controller, supportsDockToggle: true);
+    expect(macView.visible, isFalse);
+    expect(macView.showDockIcon, isTrue);
+
+    await controller.initialize();
+    macView = buildTrayViewState(controller, supportsDockToggle: true);
+    expect(macView.visible, isTrue);
+    expect(macView.showDockIcon, isTrue);
+    final hideItem = macView.items.firstWhere(
+      (item) => item.id == TrayMenuAction.toggleDockIcon,
+    );
+    expect(hideItem.label, '隐藏任务栏图标');
+    expect(hideItem.enabled, isTrue);
+
+    // 隐藏任务栏图标后文案切换为“显示任务栏图标”，且队列忙碌时仍可操作
+    await controller.setShowDockIcon(false);
+    final gate = Completer<void>();
+    launcher.backupBlocker = gate;
+    await controller.unlock('pw');
+    final backupFuture = controller.session!.backup(queueLabel: '备份中');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    macView = buildTrayViewState(controller, supportsDockToggle: true);
+    expect(macView.showDockIcon, isFalse);
+    final showItem = macView.items.firstWhere(
+      (item) => item.id == TrayMenuAction.toggleDockIcon,
+    );
+    expect(showItem.label, '显示任务栏图标');
+    expect(showItem.enabled, isTrue);
+    gate.complete();
+    launcher.backupBlocker = null;
+    await backupFuture;
+
+    // 非 macOS 模式不显示任务栏切换项，且 showDockIcon 保持为 true
+    final nonMacView = buildTrayViewState(controller, supportsDockToggle: false);
+    expect(
+      nonMacView.items.any((item) => item.id == TrayMenuAction.toggleDockIcon),
+      isFalse,
+    );
+    expect(nonMacView.showDockIcon, isTrue);
+
+    // 关闭托盘驻留时即使偏好为隐藏，也必须强制显示任务栏图标避免无入口
+    await controller.setMinimizeToTrayOnClose(false);
+    macView = buildTrayViewState(controller, supportsDockToggle: true);
+    expect(macView.visible, isFalse);
+    expect(macView.showDockIcon, isTrue);
+  });
+
+  test('AppTrayController 响应任务栏图标菜单切换并持久化', () async {
+    final store = WorkspaceStore(paths);
+    await store.initialize();
+    await addWorkspace(store, 'ws-dock-ctrl', '主库');
+
+    final controller = AppController(
+      paths: paths,
+      runtimeLoader: () async => makeRuntime(),
+      acquireInstanceLock: false,
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    const channel = MethodChannel(trayChannelName);
+    final configurePayloads = <Map<Object?, Object?>>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'configure') {
+            configurePayloads.add(call.arguments as Map<Object?, Object?>);
+          }
+          return true;
+        });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    final tray = AppTrayController(
+      controller: controller,
+      channel: channel,
+      supported: true,
+      supportsDockToggle: true,
+      onShowWindow: () async {},
+      onQuitRequested: () async {},
+    );
+    await tray.initialize();
+    expect(configurePayloads.last['showDockIcon'], isTrue);
+
+    // 隐藏任务栏图标
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          trayChannelName,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('onMenuItemClick', TrayMenuAction.toggleDockIcon),
+          ),
+          (_) {},
+        );
+    await tray.syncNow();
+    expect(controller.showDockIcon, isFalse);
+    expect((await AppPreferencesStore(paths).load()).showDockIcon, isFalse);
+    expect(configurePayloads.last['showDockIcon'], isFalse);
+    final hiddenItems = (configurePayloads.last['items'] as List<Object?>)
+        .cast<Map<Object?, Object?>>();
+    expect(
+      hiddenItems.firstWhere(
+        (item) => item['id'] == TrayMenuAction.toggleDockIcon,
+      )['label'],
+      '显示任务栏图标',
+    );
+
+    // 再次点击恢复显示
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          trayChannelName,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('onMenuItemClick', TrayMenuAction.toggleDockIcon),
+          ),
+          (_) {},
+        );
+    await tray.syncNow();
+    expect(controller.showDockIcon, isTrue);
+    expect((await AppPreferencesStore(paths).load()).showDockIcon, isTrue);
+    expect(configurePayloads.last['showDockIcon'], isTrue);
+    final shownItems = (configurePayloads.last['items'] as List<Object?>)
+        .cast<Map<Object?, Object?>>();
+    expect(
+      shownItems.firstWhere(
+        (item) => item['id'] == TrayMenuAction.toggleDockIcon,
+      )['label'],
+      '隐藏任务栏图标',
+    );
+
+    // 在隐藏状态下关闭托盘驻留，原生必须收到 visible=false 且 showDockIcon=true
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          trayChannelName,
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('onMenuItemClick', TrayMenuAction.toggleDockIcon),
+          ),
+          (_) {},
+        );
+    await tray.syncNow();
+    expect(controller.showDockIcon, isFalse);
+    await controller.setMinimizeToTrayOnClose(false);
+    await tray.syncNow();
+    expect(configurePayloads.last['visible'], isFalse);
+    expect(configurePayloads.last['showDockIcon'], isTrue);
+
+    await tray.disposeTray();
+  });
+
   test('AppTrayController 同步状态、去重、响应原生事件并安全释放', () async {
     final store = WorkspaceStore(paths);
     await store.initialize();

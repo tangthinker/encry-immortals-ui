@@ -134,6 +134,7 @@ class AppController extends ChangeNotifier {
   InstanceLock? _instanceLock;
   AppThemeMode _themeMode = AppThemeMode.light;
   bool _minimizeToTrayOnClose = true;
+  bool _showDockIcon = true;
   Future<void> Function()? onBeforeQuit;
   Timer? _scheduleTimer;
   String? _runningScheduledWorkspaceId;
@@ -169,6 +170,7 @@ class AppController extends ChangeNotifier {
   int get workspaceRevision => _workspaceRevision;
   AppThemeMode get themeMode => _themeMode;
   bool get minimizeToTrayOnClose => _minimizeToTrayOnClose;
+  bool get showDockIcon => _showDockIcon;
   BackupSchedule get backupSchedule =>
       profile?.schedule ?? const BackupSchedule();
   DateTime? get nextScheduledBackup => backupSchedule.nextRunAt;
@@ -280,6 +282,7 @@ class AppController extends ChangeNotifier {
       final prefs = await preferencesStore.load();
       _themeMode = prefs.themeMode;
       _minimizeToTrayOnClose = prefs.minimizeToTrayOnClose;
+      _showDockIcon = prefs.showDockIcon;
 
       _runtime = await (_runtimeLoader ?? _loadRuntime)();
       await _loadAllWorkspaces();
@@ -830,18 +833,19 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  AppPreferences get _currentPreferences => AppPreferences(
+    themeMode: _themeMode,
+    minimizeToTrayOnClose: _minimizeToTrayOnClose,
+    showDockIcon: _showDockIcon,
+  );
+
   Future<void> setThemeMode(AppThemeMode mode) async {
     if (_themeMode == mode) return;
     final previous = _themeMode;
     _themeMode = mode;
     _notify();
     try {
-      await preferencesStore.save(
-        AppPreferences(
-          themeMode: mode,
-          minimizeToTrayOnClose: _minimizeToTrayOnClose,
-        ),
-      );
+      await preferencesStore.save(_currentPreferences);
     } catch (error) {
       _themeMode = previous;
       _notify();
@@ -855,16 +859,25 @@ class AppController extends ChangeNotifier {
     _minimizeToTrayOnClose = enabled;
     _notify();
     try {
-      await preferencesStore.save(
-        AppPreferences(
-          themeMode: _themeMode,
-          minimizeToTrayOnClose: enabled,
-        ),
-      );
+      await preferencesStore.save(_currentPreferences);
     } catch (error) {
       _minimizeToTrayOnClose = previous;
       _notify();
       throw StateError('无法保存托盘设置：$error');
+    }
+  }
+
+  Future<void> setShowDockIcon(bool visible) async {
+    if (_showDockIcon == visible) return;
+    final previous = _showDockIcon;
+    _showDockIcon = visible;
+    _notify();
+    try {
+      await preferencesStore.save(_currentPreferences);
+    } catch (error) {
+      _showDockIcon = previous;
+      _notify();
+      throw StateError('无法保存任务栏图标设置：$error');
     }
   }
 

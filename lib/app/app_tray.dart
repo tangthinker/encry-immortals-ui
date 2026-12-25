@@ -11,6 +11,7 @@ const String trayChannelName = 'dev.tangthinker.encry_immortals/tray';
 
 abstract final class TrayMenuAction {
   static const String show = 'show';
+  static const String toggleDockIcon = 'toggle_dock_icon';
   static const String status = 'status';
   static const String lockAll = 'lock_all';
   static const String quit = 'quit';
@@ -58,16 +59,19 @@ class TrayViewState {
     required this.visible,
     required this.tooltip,
     required this.items,
+    this.showDockIcon = true,
   });
 
   final bool visible;
   final String tooltip;
   final List<TrayMenuItem> items;
+  final bool showDockIcon;
 
   Map<String, Object?> toMap() => {
     'visible': visible,
     'tooltip': tooltip,
     'items': [for (final item in items) item.toMap()],
+    'showDockIcon': showDockIcon,
   };
 }
 
@@ -106,15 +110,26 @@ String _resolveStatusText(AppController controller) {
   return enabled > 0 ? '全部已锁定 · $enabled 个定时待解锁' : '已锁定 · 后台待命';
 }
 
-TrayViewState buildTrayViewState(AppController controller) {
+TrayViewState buildTrayViewState(
+  AppController controller, {
+  bool? supportsDockToggle,
+}) {
+  final includeDockToggle = supportsDockToggle ?? Platform.isMacOS;
   final visible =
       controller.minimizeToTrayOnClose &&
       controller.phase != AppPhase.starting &&
       controller.phase != AppPhase.alreadyRunning;
+  final effectiveShowDockIcon =
+      !includeDockToggle || !visible || controller.showDockIcon;
   final statusText = _resolveStatusText(controller);
   final unlocked = controller.unlockedWorkspaceCount;
   final items = <TrayMenuItem>[
     const TrayMenuItem.action(id: TrayMenuAction.show, label: '显示主窗口'),
+    if (includeDockToggle)
+      TrayMenuItem.action(
+        id: TrayMenuAction.toggleDockIcon,
+        label: controller.showDockIcon ? '隐藏任务栏图标' : '显示任务栏图标',
+      ),
     const TrayMenuItem.separator(),
     TrayMenuItem.status(id: TrayMenuAction.status, label: statusText),
     if (unlocked > 0) ...[
@@ -132,6 +147,7 @@ TrayViewState buildTrayViewState(AppController controller) {
     visible: visible,
     tooltip: '$appName · $statusText',
     items: List.unmodifiable(items),
+    showDockIcon: effectiveShowDockIcon,
   );
 }
 
@@ -143,14 +159,17 @@ class AppTrayController {
     required this.onQuitRequested,
     MethodChannel? channel,
     bool? supported,
+    bool? supportsDockToggle,
   }) : _channel = channel ?? const MethodChannel(trayChannelName),
-       _supported = supported ?? (Platform.isMacOS || Platform.isWindows);
+       _supported = supported ?? (Platform.isMacOS || Platform.isWindows),
+       _supportsDockToggle = supportsDockToggle ?? Platform.isMacOS;
 
   final AppController controller;
   final Future<void> Function() onShowWindow;
   final Future<void> Function() onQuitRequested;
   final MethodChannel _channel;
   final bool _supported;
+  final bool _supportsDockToggle;
 
   bool _initialized = false;
   bool _disposed = false;
@@ -181,6 +200,12 @@ class AppTrayController {
         switch (call.arguments) {
           case TrayMenuAction.show:
             await onShowWindow();
+          case TrayMenuAction.toggleDockIcon:
+            try {
+              await controller.setShowDockIcon(!controller.showDockIcon);
+            } catch (_) {
+              // 保存失败时 AppController 已回滚内存状态并触发重新同步。
+            }
           case TrayMenuAction.lockAll:
             controller.lockAll();
           case TrayMenuAction.quit:
@@ -220,7 +245,10 @@ class AppTrayController {
   Future<void> _drainSync() async {
     while (_syncRequested && !_disposed && !_unsupported) {
       _syncRequested = false;
-      final state = buildTrayViewState(controller);
+      final state = buildTrayViewState(
+        controller,
+        supportsDockToggle: _supportsDockToggle,
+      );
       final payload = state.toMap();
       final encoded = jsonEncode(payload);
       if (encoded == _lastPayloadJson) continue;

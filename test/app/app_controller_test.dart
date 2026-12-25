@@ -162,4 +162,40 @@ void main() {
     expect(second.minimizeToTrayOnClose, isTrue);
     expect(second.themeMode, AppThemeMode.dark);
   });
+
+  test('任务栏图标显示设置默认开启，持久化且与主题及托盘开关互不覆盖', () async {
+    final first = AppController(
+      paths: paths,
+      runtimeLoader: () async => fakeRuntime(),
+      acquireInstanceLock: false,
+    );
+    await first.initialize();
+    expect(first.showDockIcon, isTrue);
+
+    await first.setShowDockIcon(false);
+    expect(first.showDockIcon, isFalse);
+
+    await first.setThemeMode(AppThemeMode.dark);
+    expect(first.showDockIcon, isFalse);
+
+    await first.setMinimizeToTrayOnClose(false);
+    expect(first.showDockIcon, isFalse);
+    first.dispose();
+
+    final second = AppController(
+      paths: paths,
+      runtimeLoader: () async => fakeRuntime(),
+      acquireInstanceLock: false,
+    );
+    addTearDown(second.dispose);
+    await second.initialize();
+    expect(second.themeMode, AppThemeMode.dark);
+    expect(second.minimizeToTrayOnClose, isFalse);
+    expect(second.showDockIcon, isFalse);
+
+    await second.setShowDockIcon(true);
+    expect(second.showDockIcon, isTrue);
+    expect(second.themeMode, AppThemeMode.dark);
+    expect(second.minimizeToTrayOnClose, isFalse);
+  });
 }
