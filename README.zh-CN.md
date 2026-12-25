@@ -23,7 +23,7 @@
 </p>
 
 > [!NOTE]
-> **状态：持续开发中（`v0.7.0`）。** 最新版本带来 **Apple macOS (HIG) 桌面端重构**（全屏透明标题栏、Split-View 侧边栏与一体化工具栏）、**多工作区并发定时备份**、以及 **macOS 菜单栏 / Windows 系统托盘后台驻留**，提供 **macOS universal**（`x86_64 + arm64`）、**Apple Silicon arm64** 和 **Windows x64** 构建产物。
+> **v2.1.0** 新增基于 GitHub Releases 的软件更新，支持 Windows x64、macOS Universal 和 Apple Silicon。可在 **设置 → 软件更新** 开启自动下载和退出时安装。
 > macOS 产物已完成 Developer ID 签名、Apple 公证与 stapling；Windows 产物由 CI 构建，仍需真实 Windows 宿主机验证及 Authenticode 签名。
 
 ---
@@ -168,15 +168,25 @@ Flutter 桌面页面（macOS HIG Split-View）
 
 ## 下载与安装
 
-最新版本：**[`v0.7.0`](https://github.com/tangthinker/encry-immortals-ui/releases/tag/v0.7.0)**
+最新版本：**[`v2.1.0`](https://github.com/tangthinker/encry-immortals-ui/releases/tag/v2.1.0)**
 
 | 平台 | 架构 / 类型 | 安装包与压缩包 | 签名状态 |
 |---|---|---|---|
-| **macOS** | Universal（`x86_64 + arm64`） | [`Encry-Immortals-v0.7.0-macOS-universal.dmg`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-v0.7.0-macOS-universal.dmg) · [`.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-v0.7.0-macOS-universal.zip) | Developer ID 签名 + 公证 + stapled |
-| **macOS** | Apple Silicon（`arm64`） | [`Encry-Immortals-v0.7.0-macOS-arm64.dmg`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-v0.7.0-macOS-arm64.dmg) · [`.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-v0.7.0-macOS-arm64.zip) | Developer ID 签名 + 公证 + stapled |
-| **Windows** | x64 安装包 / 免安装 | [`Encry-Immortals-0.7.0-Windows-x64.exe`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-0.7.0-Windows-x64.exe) · [`portable.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-0.7.0-Windows-x64-portable.zip) | CI 构建，未签名（Authenticode 待接入） |
+| **macOS** | Universal（`x86_64 + arm64`） | [`Encry-Immortals-v2.1.0-macOS-universal.dmg`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-universal.dmg) · [`.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-universal.zip) | Developer ID 签名 + 公证 + stapled |
+| **macOS** | Apple Silicon（`arm64`） | [`Encry-Immortals-v2.1.0-macOS-arm64.dmg`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-arm64.dmg) · [`.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-arm64.zip) | Developer ID 签名 + 公证 + stapled |
+| **Windows** | x64 安装包 / 免安装 | [`Encry-Immortals-2.1.0-Windows-x64.exe`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-2.1.0-Windows-x64.exe) · [`portable.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-2.1.0-Windows-x64-portable.zip) | CI 构建，未签名（Authenticode 待接入） |
 
 历史与全部版本可在 [Releases](https://github.com/tangthinker/encry-immortals-ui/releases) 查看。
+
+### 软件更新
+
+旧版用户需要先手动安装一次包含更新功能的版本。之后可在 **设置 → 软件更新** 中选择更新方式，欢迎页和解锁页也有检查入口。
+
+- **自动检查**（默认）在启动时及每 12 小时访问本仓库的 GitHub Releases，发现新版后在窗口中提醒。检查请求不包含工作区路径、备份内容或密钥。
+- **自动更新** 会额外在后台下载新版，下载并校验完成后，在下次正常退出应用时安装。关闭窗口驻留托盘时仍会继续备份。
+- **手动检查** 会关闭后台检查。也可以随时手动下载，等当前任务结束后点击 **安装并重启**。重启后需重新解锁工作区才能继续定时备份。
+
+客户端只接受更高的 `vX.Y.Z` 正式版，下载后和安装前均使用 GitHub 提供的 SHA-256 校验整个包。macOS 会验证应用签名、标识和版本，请先将应用从 DMG 拖到可写目录。Windows 安装版使用 Inno Setup，便携版在原目录更新。Windows 包目前无 Authenticode 签名，更新依赖本仓库的发布权限和 GitHub 提供的校验值。
 
 ## 从源码构建
 
@@ -208,11 +218,13 @@ dart run tool/verify_bundle.dart \
 # integrity: verified
 ```
 
+Windows 在 PowerShell 中运行 `.\tool\build_windows.ps1`，脚本会将更新助手编译到 `bin\update.exe` 并固定其 SHA-256。调试构建仅支持手动检查。
+
 ### 运行测试
 
 ```bash
 flutter --no-version-check analyze
-flutter --no-version-check test                     # 131 个单元/组件测试，5 个 integration 默认跳过
+flutter --no-version-check test                     # 默认跳过需要真实核心的集成测试
 RUN_CORE_INTEGRATION=1 \
 EIMMORTAL_CORE_PATH=/path/to/eimmortal \
   flutter --no-version-check test test/integration
@@ -220,13 +232,13 @@ EIMMORTAL_CORE_PATH=/path/to/eimmortal \
 
 ## GitHub Actions
 
-推送任意 `v*` tag 会自动触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：
+正式发布前同步修改 `pubspec.yaml` 和 `lib/app/app_info.dart`，确保标签 `vX.Y.Z` 与客户端版本一致。保留工作流中的安装包命名，以便旧客户端识别新版本。推送 `v*` 标签会触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)。
 
 1. 检出主仓库与固定 Go 核心 submodule。
 2. 安装 Flutter `3.47.5` 与 Go `1.27.1`。
 3. 运行 `flutter analyze` 与全量测试套件。
 4. 构建、签名、固定 SHA-256 并打包 macOS `universal` 与 `arm64` `.zip` / `.dmg`（含公证与 stapling）。
-5. 构建 Windows x64、校验 sidecar hash 并生成 Inno Setup 安装包与 portable zip。
+5. 构建 Windows x64、校验 sidecar hash 并用实际生成的 Inno Setup 安装包与便携 ZIP 测试更新。
 6. 将全部产物上传并发布到 GitHub Release。
 
 ## 目录结构

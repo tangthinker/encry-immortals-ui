@@ -96,6 +96,29 @@ void main() {
     expect(second.themeMode, AppThemeMode.system);
   });
 
+  test('自动更新需要主动开启，偏好在启动时恢复且与其他设置互不覆盖', () async {
+    for (final mode in [
+      UpdateMode.notify,
+      UpdateMode.automatic,
+      UpdateMode.manual,
+    ]) {
+      final controller = AppController(
+        paths: paths,
+        runtimeLoader: () async => fakeRuntime(),
+        acquireInstanceLock: false,
+      );
+      await controller.initialize();
+      expect(controller.updates.mode, mode);
+      if (mode == UpdateMode.notify) {
+        await controller.setUpdateMode(UpdateMode.automatic);
+      } else {
+        await controller.setUpdateMode(UpdateMode.manual);
+      }
+      await controller.setShowDockIcon(mode != UpdateMode.notify);
+      controller.dispose();
+    }
+  });
+
   test('无工作区时创建草稿，取消新建回到 onboarding', () async {
     final controller = AppController(
       paths: paths,

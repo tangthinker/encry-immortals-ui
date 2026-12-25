@@ -26,11 +26,14 @@ enum AppThemeMode {
   }
 }
 
+enum UpdateMode { manual, notify, automatic }
+
 class AppPreferences {
   const AppPreferences({
     this.themeMode = AppThemeMode.light,
     this.minimizeToTrayOnClose = true,
     this.showDockIcon = true,
+    this.updateMode = UpdateMode.notify,
   });
 
   static const int currentSchema = 1;
@@ -38,17 +41,20 @@ class AppPreferences {
   final AppThemeMode themeMode;
   final bool minimizeToTrayOnClose;
   final bool showDockIcon;
+  final UpdateMode updateMode;
 
   AppPreferences copyWith({
     AppThemeMode? themeMode,
     bool? minimizeToTrayOnClose,
     bool? showDockIcon,
+    UpdateMode? updateMode,
   }) {
     return AppPreferences(
       themeMode: themeMode ?? this.themeMode,
       minimizeToTrayOnClose:
           minimizeToTrayOnClose ?? this.minimizeToTrayOnClose,
       showDockIcon: showDockIcon ?? this.showDockIcon,
+      updateMode: updateMode ?? this.updateMode,
     );
   }
 
@@ -57,6 +63,7 @@ class AppPreferences {
     'theme_mode': themeMode.name,
     'minimize_to_tray_on_close': minimizeToTrayOnClose,
     'show_dock_icon': showDockIcon,
+    'update_mode': updateMode.name,
   };
 
   factory AppPreferences.fromJson(Map<String, Object?> json) {
@@ -66,6 +73,11 @@ class AppPreferences {
       themeMode: AppThemeMode.parse(json['theme_mode']),
       minimizeToTrayOnClose: rawTray is bool ? rawTray : true,
       showDockIcon: rawDock is bool ? rawDock : true,
+      updateMode: switch (json['update_mode']) {
+        'manual' => UpdateMode.manual,
+        'automatic' => UpdateMode.automatic,
+        _ => UpdateMode.notify,
+      },
     );
   }
 }

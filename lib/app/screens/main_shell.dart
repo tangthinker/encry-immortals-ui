@@ -10,6 +10,7 @@ import '../app_info.dart';
 import '../theme.dart';
 import '../widgets/app_mark.dart';
 import '../widgets/mac_controls.dart';
+import '../widgets/software_update.dart';
 import '../widgets/workspace_switcher.dart';
 import '../window_title.dart';
 import 'backup_page.dart';
@@ -106,8 +107,8 @@ class _MainShellState extends State<MainShell> {
       ),
     );
     if (confirmed != true) return;
-    if (busy) await widget.controller.queue.cancelCurrent();
-    await widget.controller.quit(force: true);
+    if (!busy && widget.controller.queue.isBusy) return;
+    await widget.controller.quit(force: busy);
   }
 
   void _invokeTextIntent(Intent intent) {
@@ -135,6 +136,10 @@ class _MainShellState extends State<MainShell> {
         menus: <PlatformMenuItem>[
           const PlatformProvidedMenuItem(
             type: PlatformProvidedMenuItemType.about,
+          ),
+          PlatformMenuItem(
+            label: '检查更新…',
+            onSelected: () => showSoftwareUpdate(context, controller),
           ),
           PlatformMenuItem(
             label: '设置…',
@@ -643,6 +648,7 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
           ),
+          UpdateButton(controller: controller, onlyWhenAvailable: true),
           const Divider(indent: 20, endIndent: 20),
           const SizedBox(height: 8),
           _item(6),

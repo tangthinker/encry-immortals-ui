@@ -17,6 +17,7 @@ import '../theme.dart';
 import '../widgets/mac_controls.dart';
 import '../widgets/page_header.dart';
 import '../widgets/section_card.dart';
+import '../widgets/software_update.dart';
 import '../widgets/workspace_switcher.dart';
 import '../widgets/vault_settings_form.dart';
 
@@ -251,8 +252,8 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     if (confirmed != true) return;
-    if (busy) await widget.controller.queue.cancelCurrent();
-    await widget.controller.quit(force: true);
+    if (!busy && widget.controller.queue.isBusy) return;
+    await widget.controller.quit(force: busy);
   }
 
   Future<void> _copy(String value) async {
@@ -284,6 +285,11 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SizedBox(height: 20),
               _preferences(busy),
+              const SizedBox(height: 18),
+              SectionCard(
+                title: '软件更新',
+                child: SoftwareUpdate(controller: widget.controller),
+              ),
               const SizedBox(height: 18),
               _workspace(busy),
               const SizedBox(height: 18),

@@ -23,7 +23,7 @@
 </p>
 
 > [!NOTE]
-> **Status: Active development (`v0.7.0`).** The latest release ships an **Apple macOS (HIG) UI redesign** with a transparent titlebar and unified Split-View toolbar, **multi-workspace concurrent scheduled backups**, and **native macOS / Windows system tray background residency**, packaged as **macOS universal** (`x86_64 + arm64`), **macOS Apple Silicon** (`arm64`), and **Windows x64** builds.
+> **v2.1.0** adds GitHub Release updates for Windows x64, macOS Universal and Apple Silicon. Choose **设置 → 软件更新** to enable automatic downloads and installation on quit.
 > macOS builds are Developer ID signed, notarized by Apple, and stapled; Windows builds are CI-produced and still require physical-host validation and Authenticode signing before broader distribution.
 
 ---
@@ -168,15 +168,25 @@ Flutter screens (macOS HIG Split-View)
 
 ## Download & install
 
-Latest release (**[`v0.7.0`](https://github.com/tangthinker/encry-immortals-ui/releases/tag/v0.7.0)**):
+Latest release (**[`v2.1.0`](https://github.com/tangthinker/encry-immortals-ui/releases/tag/v2.1.0)**):
 
 | Platform | Variant | Artifacts | Signing status |
 |---|---|---|---|
-| **macOS** | Universal (`x86_64 + arm64`) | [`Encry-Immortals-v0.7.0-macOS-universal.dmg`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-v0.7.0-macOS-universal.dmg) · [`.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-v0.7.0-macOS-universal.zip) | Developer ID signed, notarized & stapled |
-| **macOS** | Apple Silicon (`arm64`) | [`Encry-Immortals-v0.7.0-macOS-arm64.dmg`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-v0.7.0-macOS-arm64.dmg) · [`.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-v0.7.0-macOS-arm64.zip) | Developer ID signed, notarized & stapled |
-| **Windows** | x64 Installer / Portable | [`Encry-Immortals-0.7.0-Windows-x64.exe`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-0.7.0-Windows-x64.exe) · [`portable.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v0.7.0/Encry-Immortals-0.7.0-Windows-x64-portable.zip) | CI-built, unsigned (Authenticode pending) |
+| **macOS** | Universal (`x86_64 + arm64`) | [`Encry-Immortals-v2.1.0-macOS-universal.dmg`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-universal.dmg) · [`.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-universal.zip) | Developer ID signed, notarized & stapled |
+| **macOS** | Apple Silicon (`arm64`) | [`Encry-Immortals-v2.1.0-macOS-arm64.dmg`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-arm64.dmg) · [`.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-arm64.zip) | Developer ID signed, notarized & stapled |
+| **Windows** | x64 Installer / Portable | [`Encry-Immortals-2.1.0-Windows-x64.exe`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-2.1.0-Windows-x64.exe) · [`portable.zip`](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-2.1.0-Windows-x64-portable.zip) | CI-built, unsigned (Authenticode pending) |
 
 All builds can also be browsed on the [Releases](https://github.com/tangthinker/encry-immortals-ui/releases) page.
+
+### Software updates
+
+If your current build predates the updater, install a release that includes it manually once. Choose an update mode under **设置 → 软件更新**. You can also check for updates from the welcome and unlock screens.
+
+- **自动检查** (default) checks this repository's GitHub Releases at startup and every 12 hours. The request contains no workspace paths, backup data or keys.
+- **自动更新** also downloads new releases in the background and installs a verified download when you quit the app. Hiding the window in the tray keeps backups running.
+- **手动检查** turns off background checks. You can download an update manually and choose **安装并重启** once running tasks finish. Unlock your workspaces again after restarting to resume scheduled backups.
+
+The client accepts newer stable `vX.Y.Z` releases only. It checks the package against GitHub's SHA-256 digest after download and again before installation. macOS also checks the app signature, bundle ID and version. Move the app from the DMG to a writable folder first. Windows uses Inno Setup for installed copies and updates portable copies in place. Windows packages currently lack an Authenticode signature, so updates rely on repository access controls and GitHub's digest.
 
 ## Build from source
 
@@ -208,11 +218,13 @@ dart run tool/verify_bundle.dart \
 # integrity: verified
 ```
 
+On Windows, run `.\tool\build_windows.ps1` in PowerShell to build the app and pin the SHA-256 of `bin\update.exe`. Debug builds support manual checks only.
+
 ### Test
 
 ```bash
 flutter --no-version-check analyze
-flutter --no-version-check test                     # 131 unit/widget tests, 5 integration skipped
+flutter --no-version-check test                     # skips tests requiring a real sidecar by default
 RUN_CORE_INTEGRATION=1 \
 EIMMORTAL_CORE_PATH=/path/to/eimmortal \
   flutter --no-version-check test test/integration
@@ -220,13 +232,13 @@ EIMMORTAL_CORE_PATH=/path/to/eimmortal \
 
 ## Release automation
 
-Pushing any `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml):
+Before publishing, match the `vX.Y.Z` tag to the versions in `pubspec.yaml` and `lib/app/app_info.dart`. Keep the existing asset names so older clients can find updates. Pushing a `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
 1. Check out the repo and pinned core submodule.
 2. Set up Flutter `3.47.5` and Go `1.27.1`.
 3. Run `flutter analyze` and the unit/widget test suite.
 4. Build, sign, hash-pin, and package macOS `universal` and `arm64` `.zip` + `.dmg` (plus Apple notarization & stapling).
-5. Build Windows x64, verify the sidecar hash, and package the Inno Setup installer + portable zip.
+5. Build Windows x64, verify the sidecar hash and test updates with the packaged Inno Setup installer and portable ZIP.
 6. Publish all artifacts to GitHub Releases.
 
 ## Project layout

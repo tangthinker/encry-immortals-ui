@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'app_mark.dart';
 import 'mac_controls.dart';
 import 'section_card.dart';
+import 'software_update.dart';
 
 /// 在首屏和解锁页保留原生窗口拖动区，将诊断信息留在「关于」里。
 class EntryScreen extends StatelessWidget {
@@ -113,6 +114,7 @@ class EntryScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                UpdateButton(controller: controller),
                 const Spacer(),
                 TextButton(
                   onPressed: () => controller.quit(),

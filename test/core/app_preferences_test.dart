@@ -26,6 +26,7 @@ void main() {
     expect(prefs.themeMode, AppThemeMode.light);
     expect(prefs.minimizeToTrayOnClose, isTrue);
     expect(prefs.showDockIcon, isTrue);
+    expect(prefs.updateMode, UpdateMode.notify);
   });
 
   test('保存并恢复主题、托盘与任务栏图标开关，文件权限为 0600', () async {
@@ -63,6 +64,11 @@ void main() {
     expect(loaded.themeMode, AppThemeMode.dark);
     expect(loaded.minimizeToTrayOnClose, isTrue);
     expect(loaded.showDockIcon, isTrue);
+    expect(loaded.updateMode, UpdateMode.notify);
+    expect(
+      AppPreferences.fromJson({'update_mode': true}).updateMode,
+      UpdateMode.notify,
+    );
 
     await File(paths.preferencesFile).writeAsString(
       '{"theme_mode":"light","minimize_to_tray_on_close":"yes","show_dock_icon":"no"}',

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'app/app_controller.dart';
 import 'app/app_info.dart';
+import 'app/app_updates.dart';
 import 'app/screens/already_running_screen.dart';
 import 'app/screens/main_shell.dart';
 import 'app/screens/onboarding/onboarding_screen.dart';
 import 'app/screens/startup_screen.dart';
 import 'app/screens/unlock_screen.dart';
 import 'app/theme.dart';
+import 'app/widgets/mac_controls.dart';
 import 'core/app_preferences.dart';
 
 class EncryImmortalsApp extends StatefulWidget {
@@ -74,6 +76,37 @@ class _EncryImmortalsAppState extends State<EncryImmortalsApp>
       title: appName,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      builder: (context, child) => ListenableBuilder(
+        listenable: widget.controller.updates,
+        child: child,
+        builder: (context, navigator) {
+          final installing =
+              widget.controller.updates.stage == UpdateStage.installing;
+          return Stack(
+            children: [
+              ExcludeFocus(excluding: installing, child: navigator!),
+              if (installing) ...[
+                const ModalBarrier(dismissible: false, color: Colors.black38),
+                const Center(
+                  child: Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MacSpinner(),
+                          SizedBox(width: 12),
+                          Text('正在准备更新，请稍候…'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
       home: AppRoot(controller: widget.controller),
     );
   }

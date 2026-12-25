@@ -72,7 +72,8 @@ echo "构建 Flutter release（target=${TARGET_ARCH}，core sha256=${CORE_HASH}�
 (
   cd "$ROOT"
   flutter --no-version-check build macos --release \
-    --dart-define=EIMMORTAL_CORE_SHA256="${CORE_HASH}"
+    --dart-define=EIMMORTAL_CORE_SHA256="${CORE_HASH}" \
+    --dart-define=EIMMORTAL_MACOS_ARCH="${TARGET_ARCH}"
 )
 
 mkdir -p "$APP/Contents/Resources/bin"

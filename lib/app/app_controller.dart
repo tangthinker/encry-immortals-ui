@@ -22,6 +22,7 @@ import '../core/schedule_run_log.dart';
 import '../core/vault_session.dart';
 import '../core/vault_settings.dart';
 import '../core/workspace_store.dart';
+import 'app_updates.dart';
 
 enum AppPhase { starting, alreadyRunning, failed, onboarding, locked, unlocked }
 
@@ -83,6 +84,8 @@ class AppController extends ChangeNotifier {
     required this.paths,
     WorkspaceStore? workspaceStore,
     AppPreferencesStore? preferencesStore,
+    AppUpdates? updates,
+    this.exitProcess = exit,
     CommandQueue? queue,
     CoreRuntimeLoader? runtimeLoader,
     DateTime Function()? clock,
@@ -91,6 +94,7 @@ class AppController extends ChangeNotifier {
     bool allowEnvironmentOverride = kDebugMode,
   }) : workspaceStore = workspaceStore ?? WorkspaceStore(paths),
        preferencesStore = preferencesStore ?? AppPreferencesStore(paths),
+       updates = updates ?? AppUpdates.desktop(),
        queue = queue ?? CommandQueue(),
        // ignore: prefer_initializing_formals
        _runtimeLoader = runtimeLoader,
@@ -103,6 +107,8 @@ class AppController extends ChangeNotifier {
   final AppPaths paths;
   final WorkspaceStore workspaceStore;
   final AppPreferencesStore preferencesStore;
+  final AppUpdates updates;
+  final void Function(int) exitProcess;
   final CommandQueue queue;
   final PlatformService platform;
 
@@ -136,6 +142,8 @@ class AppController extends ChangeNotifier {
   bool _minimizeToTrayOnClose = true;
   bool _showDockIcon = true;
   Future<void> Function()? onBeforeQuit;
+  Future<void> Function(String message)? onAutomaticUpdateError;
+  bool _quitting = false;
   Timer? _scheduleTimer;
   String? _runningScheduledWorkspaceId;
   String? _lastScheduledBackupWorkspaceId;
@@ -187,6 +195,12 @@ class AppController extends ChangeNotifier {
       : _scheduleStorageErrors[_activeWorkspaceId!];
   bool get isBusy => queue.isBusy;
   bool get hasInstanceLock => _instanceLock != null;
+  bool get canRestartForUpdate =>
+      updates.ready &&
+      !_quitting &&
+      !queue.isBusy &&
+      !scheduledBackupRunning &&
+      !_unlocking;
 
   bool isWorkspaceUnlocked(String workspaceId) =>
       _sessions[workspaceId]?.isUnlocked ?? false;
@@ -283,6 +297,7 @@ class AppController extends ChangeNotifier {
       _themeMode = prefs.themeMode;
       _minimizeToTrayOnClose = prefs.minimizeToTrayOnClose;
       _showDockIcon = prefs.showDockIcon;
+      updates.configure(prefs.updateMode);
 
       _runtime = await (_runtimeLoader ?? _loadRuntime)();
       await _loadAllWorkspaces();
@@ -837,7 +852,14 @@ class AppController extends ChangeNotifier {
     themeMode: _themeMode,
     minimizeToTrayOnClose: _minimizeToTrayOnClose,
     showDockIcon: _showDockIcon,
+    updateMode: updates.mode,
   );
+
+  Future<void> setUpdateMode(UpdateMode mode) async {
+    if (updates.mode == mode || _quitting) return;
+    await preferencesStore.save(_currentPreferences.copyWith(updateMode: mode));
+    updates.configure(mode);
+  }
 
   Future<void> setThemeMode(AppThemeMode mode) async {
     if (_themeMode == mode) return;
@@ -957,6 +979,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> _checkScheduledBackups() async {
     if (_disposed ||
+        _quitting ||
         _checkingSchedule ||
         _runningScheduledWorkspaceId != null) {
       return;
@@ -972,7 +995,7 @@ class AppController extends ChangeNotifier {
     _checkingSchedule = true;
     try {
       final attempted = <String>{};
-      while (!_disposed) {
+      while (!_disposed && !_quitting) {
         if (_phase == AppPhase.onboarding ||
             _phase == AppPhase.failed ||
             queue.isBusy) {
@@ -1331,15 +1354,44 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> quit({bool force = false}) async {
-    if (queue.isBusy) {
-      if (!force) throw StateError('仍有命令在运行。');
-      await queue.cancelCurrent();
-      await queue.waitForIdle();
+  Future<void> quit({bool force = false, bool restartForUpdate = false}) async {
+    if (_quitting || (restartForUpdate && !canRestartForUpdate)) return;
+    final install =
+        !force &&
+        canRestartForUpdate &&
+        (restartForUpdate || updates.installOnQuit);
+    if (queue.isBusy && !force) throw StateError('仍有命令在运行。');
+    _quitting = true;
+    try {
+      if (install) {
+        // 在第一次 await 前占用队列，避免校验和解包期间启动新的 sidecar。
+        await queue.run('正在准备更新', (_) async {
+          final launched = await updates.launchInstaller(
+            relaunch: restartForUpdate,
+          );
+          if (!launched) {
+            if (restartForUpdate) return;
+            await onAutomaticUpdateError?.call(updates.error!);
+          }
+          await _finishQuit();
+        });
+        return;
+      }
+      if (queue.isBusy) {
+        await queue.cancelCurrent();
+        await queue.waitForIdle();
+      }
+      await _finishQuit();
+    } finally {
+      _quitting = false;
     }
+  }
+
+  Future<void> _finishQuit() async {
     for (final item in _sessions.values) {
       item.lock();
     }
+    await updates.close();
     final beforeQuit = onBeforeQuit;
     if (beforeQuit != null) {
       try {
@@ -1350,7 +1402,7 @@ class AppController extends ChangeNotifier {
     }
     await _instanceLock?.release();
     _instanceLock = null;
-    exit(0);
+    exitProcess(0);
   }
 
   Future<String?> _integrityError() async {
@@ -1387,6 +1439,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    updates.dispose();
     _scheduleTimer?.cancel();
     _scheduleTimer = null;
     for (final item in _sessions.values) {

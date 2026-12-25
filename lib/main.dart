@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
@@ -7,6 +8,7 @@ import 'package:window_manager/window_manager.dart';
 import 'app.dart';
 import 'app/app_controller.dart';
 import 'app/app_tray.dart';
+import 'app/app_updates.dart';
 import 'app/theme.dart';
 import 'app/window_title.dart';
 import 'core/app_paths.dart';
@@ -17,12 +19,14 @@ Future<void> main() async {
   final controller = AppController(paths: paths);
   final navigatorKey = GlobalKey<NavigatorState>();
   final quitCoordinator = _QuitCoordinator(controller, navigatorKey);
+  if (Platform.isMacOS) WidgetsBinding.instance.addObserver(quitCoordinator);
   final tray = AppTrayController(
     controller: controller,
     onShowWindow: showAppWindow,
     onQuitRequested: () => quitCoordinator.requestQuit(fromTray: true),
   );
   controller.onBeforeQuit = tray.disposeTray;
+  controller.onAutomaticUpdateError = quitCoordinator.showUpdateError;
   runApp(EncryImmortalsApp(controller: controller, navigatorKey: navigatorKey));
   unawaited(controller.initialize());
   unawaited(tray.initialize());
@@ -65,6 +69,7 @@ class _CloseGuard extends WindowListener {
 
   @override
   void onWindowClose() async {
+    if (controller.updates.stage == UpdateStage.installing) return;
     if (controller.phase != AppPhase.starting &&
         controller.phase != AppPhase.alreadyRunning &&
         controller.minimizeToTrayOnClose &&
@@ -76,14 +81,41 @@ class _CloseGuard extends WindowListener {
   }
 }
 
-class _QuitCoordinator {
+class _QuitCoordinator with WidgetsBindingObserver {
   _QuitCoordinator(this.controller, this.navigatorKey);
 
   final AppController controller;
   final GlobalKey<NavigatorState> navigatorKey;
   bool _dialogOpen = false;
 
+  // 例如 macOS 程序坞的“退出”，不会经过窗口的关闭回调。
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    await requestQuit(fromTray: true);
+    return AppExitResponse.cancel;
+  }
+
+  Future<void> showUpdateError(String message) async {
+    await showAppWindow();
+    final context = navigatorKey.currentState?.overlay?.context;
+    if (context == null || !context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('未能安装更新'),
+        content: Text('$message\n当前版本已保留，下次启动时将重新检查。'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('退出应用'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> requestQuit({bool fromTray = false}) async {
+    if (controller.updates.stage == UpdateStage.installing) return;
     if (!controller.queue.isBusy) {
       await controller.quit();
       return;
@@ -92,7 +124,7 @@ class _QuitCoordinator {
       await showAppWindow();
     }
     if (_dialogOpen) return;
-    final context = navigatorKey.currentContext;
+    final context = navigatorKey.currentState?.overlay?.context;
     if (context == null || !context.mounted) return;
     _dialogOpen = true;
     try {
@@ -118,7 +150,6 @@ class _QuitCoordinator {
         ),
       );
       if (quit == true) {
-        await controller.queue.cancelCurrent();
         await controller.quit(force: true);
       }
     } finally {

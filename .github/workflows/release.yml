@@ -328,6 +328,9 @@ jobs:
       - name: Analyze
         run: flutter --no-version-check analyze
 
+      - name: Test Windows updates
+        run: flutter --no-version-check test test/core/updates test/app/app_updates_test.dart
+
       - name: Build Windows app and sidecar
         shell: pwsh
         run: |
@@ -339,6 +342,9 @@ jobs:
           }
           if (!(Test-Path "$appDir\bin\eimmortal-gui.exe")) {
             throw "missing sidecar at $appDir\bin\eimmortal-gui.exe"
+          }
+          if (!(Test-Path "$appDir\bin\update.exe")) {
+            throw "missing update helper at $appDir\bin\update.exe"
           }
           $core = Get-Content "$appDir\core-build.txt"
           if ($core.Count -lt 2) { throw "core-build.txt is incomplete" }
@@ -353,7 +359,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $version = "${{ github.ref_name }}".TrimStart("v")
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          if ($env:GITHUB_REF_TYPE -ne "tag") {
+            $version = ((Select-String -Path pubspec.yaml -Pattern '^version: (\d+\.\d+\.\d+)').Matches[0]).Groups[1].Value
+          }
           # Inno Setup 的 VersionInfo 字段只吃纯数字，预发布标签要去掉 -rc/-beta 后缀。
           $numericVersion = ($version -split '-')[0]
           $isccCandidates = @(
@@ -380,6 +389,11 @@ jobs:
             -DestinationPath "build\installer\Encry-Immortals-$version-Windows-x64-portable.zip" `
             -Force
           Get-ChildItem "build\installer" | Format-Table Name,Length
+
+          $env:ENCRY_PORTABLE_ZIP = (Resolve-Path "build\installer\Encry-Immortals-$version-Windows-x64-portable.zip").Path
+          $env:ENCRY_INSTALLER = (Resolve-Path $installer).Path
+          go -C tool/windows_updater test -count=1 -run '^TestRelease' .
+          if ($LASTEXITCODE -ne 0) { throw "Windows update smoke test failed" }
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -425,37 +439,25 @@ jobs:
           body: |
             ## Encry Immortals ${{ github.ref_name }}
 
-            ### Highlights
+            ### 软件更新
 
-            - New workspaces default to a **50 GB** per-session backup limit (51,200 MiB). Existing
-              workspaces keep their explicit configured limit.
-            - Workspaces: create, import and switch multiple workspaces. Each workspace keeps its own
-              `profile.json`, `config.toml` and local vault; existing single-workspace profiles are migrated on first launch.
-            - Backup page: when a run reaches `session_max_mib`, keep **继续备份** for one more run,
-              or use **持续备份到所有数据备份完毕** to repeat automatically until no data remains.
-              Continuous mode supports stopping between rounds and stops itself when a round makes no progress.
+            - Windows 和 macOS 默认在启动时及每 12 小时检查一次 GitHub 正式版。
+            - 在 **设置 → 软件更新** 开启 **自动更新**，应用会在后台下载并在正常退出时安装。关闭窗口驻留托盘时不会安装。
+            - 也可以选择手动检查、查看发布详情、取消下载，或在任务结束后安装并重启。重启后需重新解锁工作区。
+            - 下载完成后和安装前都会校验更新包的 SHA-256。
 
-            ### macOS
+            **从旧版升级** 请先手动安装本次发布的 v2.1.0，以后即可使用应用内更新。
 
-            - Universal app: Apple Silicon + Intel (`x86_64 arm64`).
-            - Dedicated Apple Silicon build (`arm64`), kept for users who prefer the architecture-specific package.
-            - Universal and arm64 sidecars are signed and hash-pinned at build time.
-            ${{ env.MACOS_SIGNING_ENABLED == 'true' && '- Developer ID signed with hardened runtime, notarized by Apple, and stapled — Gatekeeper opens it without a workaround.' || '- Ad-hoc signed, **not notarized**. If Gatekeeper blocks the app, right-click → Open, or run: `xattr -dr com.apple.quarantine "Encry Immortals.app"`.' }}
+            ### Downloads
 
-            ### Windows
-
-            - Windows x64 installer (Inno Setup) and portable zip.
-            - **Unsigned**; Authenticode signing is still on the roadmap.
-            - Windows GUI-subsystem stdio/control locks are exercised in CI but not yet validated on a physical Windows host.
-
-            ### Quality
-
-            - Flutter `3.47.5`, Go `1.27.1`, core `v0.1.5`.
-            - `flutter analyze`, 102 unit/widget tests, and sidecar SHA-256 verification.
+            - **macOS Universal** supports Intel and Apple Silicon. A dedicated **arm64** build is also available. Move the app out of the DMG before using in-app updates.
+            ${{ env.MACOS_SIGNING_ENABLED == 'true' && '- macOS builds are Developer ID signed, notarized and stapled.' || '- macOS builds are ad-hoc signed and have not been notarized.' }}
+            - **Windows x64** includes an Inno Setup installer and a portable ZIP. The Windows builds are unsigned.
+            - Install this release manually once to enable in-app updates. Select **自动更新** in **设置 → 软件更新** to download new versions in the background and install them on quit.
           files: |
             dist/macos/*
             dist/macos-arm64/*
             dist/windows/*
           fail_on_unmatched_files: true
           draft: false
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-') }}

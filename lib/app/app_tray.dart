@@ -141,7 +141,12 @@ TrayViewState buildTrayViewState(
       ),
     ],
     const TrayMenuItem.separator(),
-    const TrayMenuItem.action(id: TrayMenuAction.quit, label: '退出 $appName'),
+    TrayMenuItem.action(
+      id: TrayMenuAction.quit,
+      label: controller.updates.installOnQuit && controller.canRestartForUpdate
+          ? '退出并安装 v${controller.updates.release!.version}'
+          : '退出 $appName',
+    ),
   ];
   return TrayViewState(
     visible: visible,
@@ -188,6 +193,7 @@ class AppTrayController {
     _channel.setMethodCallHandler(_handleMethodCall);
     controller.addListener(_scheduleSync);
     controller.queue.addListener(_scheduleSync);
+    controller.updates.addListener(_scheduleSync);
     await syncNow();
   }
 
@@ -274,6 +280,7 @@ class AppTrayController {
     if (_initialized) {
       controller.removeListener(_scheduleSync);
       controller.queue.removeListener(_scheduleSync);
+      controller.updates.removeListener(_scheduleSync);
       _channel.setMethodCallHandler(null);
     }
     await _activeSync?.timeout(const Duration(milliseconds: 500), onTimeout: () {});
