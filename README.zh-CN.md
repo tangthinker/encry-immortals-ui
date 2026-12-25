@@ -4,15 +4,10 @@
 
 Encry Immortals 为 macOS 和 Windows 上的本地文件夹提供加密增量备份。你可以查看每次备份的变更，将任意快照恢复到独立目录。
 
-## 下载 [v2.1.0](https://github.com/tangthinker/encry-immortals-ui/releases/tag/v2.1.0)
+## [下载最新版](https://github.com/tangthinker/encry-immortals-ui/releases/latest)
 
-| 平台 | 安装包 | 压缩包 |
-| --- | --- | --- |
-| macOS 通用版（Intel 和 Apple 芯片） | [DMG](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-universal.dmg) | [ZIP](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-universal.zip) |
-| macOS Apple 芯片版（arm64） | [DMG](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-arm64.dmg) | [ZIP](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-v2.1.0-macOS-arm64.zip) |
-| Windows x64 | [EXE](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-2.1.0-Windows-x64.exe) | [便携版 ZIP](https://github.com/tangthinker/encry-immortals-ui/releases/download/v2.1.0/Encry-Immortals-2.1.0-Windows-x64-portable.zip) |
-
-macOS 版已签名并通过 Apple 公证，请先将应用拖入「应用程序」文件夹再打开。Windows 版暂未签名。
+- **macOS** — 通用版（Universal）支持 Intel 和 Apple 芯片，arm64 版仅支持 Apple 芯片。两者均已签名并通过 Apple 公证，请将应用拖入「应用程序」文件夹。
+- **Windows x64** — 可选 EXE 安装包或 ZIP 便携版，均未签名。
 
 <img src="docs/assets/overview.png" width="100%" alt="Encry Immortals 工作区概览">
 
@@ -32,7 +27,7 @@ macOS 版已签名并通过 Apple 公证，请先将应用拖入「应用程序�
 
 ## 软件更新
 
-从旧版升级时，请先手动安装 v2.1.0。之后可在「[设置 → 软件更新](docs/assets/updates.png)」中选择更新方式。
+在「[设置 → 软件更新](docs/assets/updates.png)」中选择更新方式。若当前版本没有此选项，请先手动安装最新版。
 
 - **自动检查**（默认）在启动时及之后每 12 小时检查 GitHub Releases 上的正式版。
 - **自动更新** 还会在后台下载并校验更新包，退出应用时自动安装。重启后请重新解锁工作区。
